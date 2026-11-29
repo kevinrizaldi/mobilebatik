@@ -9,6 +9,7 @@ class ProfileAddress {
   String recipient;
   String phone;
   String address;
+  String? detailLainnya;
   String? province;
   int? provinceId;
   String? city;
@@ -26,6 +27,7 @@ class ProfileAddress {
     required this.recipient,
     required this.phone,
     required this.address,
+    this.detailLainnya,
     this.province,
     this.provinceId,
     this.city,
@@ -44,6 +46,9 @@ class ProfileAddress {
     final parts = <String>[];
     if (address.trim().isNotEmpty) {
       parts.add(address.trim());
+    }
+    if (detailLainnya != null && detailLainnya!.trim().isNotEmpty) {
+      parts.add('(${detailLainnya!.trim()})');
     }
     if (district != null &&
         district!.trim().isNotEmpty &&
@@ -175,6 +180,7 @@ class ProfileStore extends ChangeNotifier {
             recipient: raw['recipient_name']?.toString() ?? name,
             phone: raw['phone']?.toString() ?? phone,
             address: raw['full_address']?.toString() ?? '',
+            detailLainnya: raw['detail_lainnya']?.toString(),
             province: raw['province']?.toString(),
             provinceId: int.tryParse(raw['province_id']?.toString() ?? ''),
             city: raw['city']?.toString(),
@@ -247,6 +253,7 @@ class ProfileStore extends ChangeNotifier {
             recipientName: address.recipient,
             phone: address.phone,
             fullAddress: address.address,
+            detailLainnya: address.detailLainnya,
             province: address.province,
             provinceId: address.provinceId,
             city: address.city,
@@ -264,6 +271,7 @@ class ProfileStore extends ChangeNotifier {
             recipientName: address.recipient,
             phone: address.phone,
             fullAddress: address.address,
+            detailLainnya: address.detailLainnya,
             province: address.province,
             provinceId: address.provinceId,
             city: address.city,

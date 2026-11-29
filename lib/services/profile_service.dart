@@ -51,6 +51,7 @@ class ProfileService {
     required String recipientName,
     required String phone,
     required String fullAddress,
+    String? detailLainnya,
     String? province,
     int? provinceId,
     String? city,
@@ -69,6 +70,7 @@ class ProfileService {
       'full_address': fullAddress.trim(),
       'is_primary': isPrimary,
     };
+    if (detailLainnya != null && detailLainnya.isNotEmpty) body['detail_lainnya'] = detailLainnya.trim();
     if (province != null && province.isNotEmpty) body['province'] = province.trim();
     if (provinceId != null) body['province_id'] = provinceId;
     if (city != null && city.isNotEmpty) body['city'] = city.trim();
@@ -92,6 +94,7 @@ class ProfileService {
     String? recipientName,
     String? phone,
     String? fullAddress,
+    String? detailLainnya,
     String? province,
     int? provinceId,
     String? city,
@@ -110,6 +113,7 @@ class ProfileService {
       'full_address': ?fullAddress,
       'is_primary': ?isPrimary,
     };
+    if (detailLainnya != null) body['detail_lainnya'] = detailLainnya.trim();
     if (province != null && province.isNotEmpty) body['province'] = province.trim();
     if (provinceId != null) body['province_id'] = provinceId;
     if (city != null && city.isNotEmpty) body['city'] = city.trim();

@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
-import 'package:geolocator/geolocator.dart';
 import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:latlong2/latlong.dart';
@@ -984,11 +983,15 @@ class _RegionPickerSheetState extends State<_RegionPickerSheet> {
   }
 
   Widget _buildTabContent(String query) {
+    final cleanQuery = query.replaceAll(RegExp(r'[\s\-_.]+'), '').toLowerCase();
     switch (_activeTab) {
       case 0: // Provinsi
         final list = _provinces.where((p) {
           final name = (p['province'] ?? '').toString().toLowerCase();
-          return query.isEmpty || name.contains(query);
+          final cleanName = name.replaceAll(RegExp(r'[\s\-_.]+'), '').toLowerCase();
+          return query.isEmpty ||
+              name.contains(query) ||
+              (cleanQuery.isNotEmpty && cleanName.contains(cleanQuery));
         }).toList();
         if (list.isEmpty) {
           return const Center(
@@ -1046,7 +1049,13 @@ class _RegionPickerSheetState extends State<_RegionPickerSheet> {
           final type = (c['type'] ?? '').toString();
           final name = (c['city_name'] ?? '').toString();
           final fullName = '$type $name'.toLowerCase();
-          return query.isEmpty || fullName.contains(query);
+          final cleanFull = fullName.replaceAll(RegExp(r'[\s\-_.]+'), '').toLowerCase();
+          final cleanName = name.replaceAll(RegExp(r'[\s\-_.]+'), '').toLowerCase();
+          return query.isEmpty ||
+              fullName.contains(query) ||
+              name.toLowerCase().contains(query) ||
+              (cleanQuery.isNotEmpty &&
+                  (cleanFull.contains(cleanQuery) || cleanName.contains(cleanQuery)));
         }).toList();
         if (list.isEmpty) {
           return const Center(
@@ -1115,7 +1124,10 @@ class _RegionPickerSheetState extends State<_RegionPickerSheet> {
       case 2: // Kecamatan
         final list = _districts.where((d) {
           final name = (d['district_name'] ?? '').toString().toLowerCase();
-          return query.isEmpty || name.contains(query);
+          final cleanName = name.replaceAll(RegExp(r'[\s\-_.]+'), '').toLowerCase();
+          return query.isEmpty ||
+              name.contains(query) ||
+              (cleanQuery.isNotEmpty && cleanName.contains(cleanQuery));
         }).toList();
 
         return Column(
@@ -1255,7 +1267,6 @@ class _RegionPickerSheetState extends State<_RegionPickerSheet> {
                       final code =
                           (item['postal_code'] ?? item['zip_code'] ?? '')
                               .toString();
-                      final sub = (item['subdistrict'] ?? '').toString();
                       final isSelected = _selectedPostalCode == code;
                       return InkWell(
                         onTap: () {
@@ -1293,16 +1304,7 @@ class _RegionPickerSheetState extends State<_RegionPickerSheet> {
                                       : AppTheme.textMain,
                                 ),
                               ),
-                              if (sub.isNotEmpty)
-                                Text(
-                                  sub,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: GoogleFonts.plusJakartaSans(
-                                    fontSize: 10,
-                                    color: AppTheme.textMuted,
-                                  ),
-                                ),
+
                             ],
                           ),
                         ),
@@ -1401,6 +1403,7 @@ class _AddressEditorState extends State<_AddressEditor> {
   late final TextEditingController _recipient;
   late final TextEditingController _phone;
   late final TextEditingController _address;
+  late final TextEditingController _detailLainnya;
   late final TextEditingController _customLabelController;
 
   String _label = 'Rumah';
@@ -1418,7 +1421,6 @@ class _AddressEditorState extends State<_AddressEditor> {
   String? _regionError;
 
   late final MapController _mapController = MapController();
-  bool _isLocating = false;
   bool _isSearchingMap = false;
   bool _isResolvingAddress = false;
   String? _pinAddressHint;
@@ -1436,6 +1438,8 @@ class _AddressEditorState extends State<_AddressEditor> {
       text: initial?.phone ?? ProfileStore.instance.phone,
     );
     _address = TextEditingController(text: initial?.address ?? '');
+    _detailLainnya =
+        TextEditingController(text: initial?.detailLainnya ?? '');
 
     final currentLabel = initial?.label ?? 'Rumah';
     if (currentLabel == 'Rumah' || currentLabel == 'Kantor') {
@@ -1470,6 +1474,7 @@ class _AddressEditorState extends State<_AddressEditor> {
     _recipient.dispose();
     _phone.dispose();
     _address.dispose();
+    _detailLainnya.dispose();
     _customLabelController.dispose();
     super.dispose();
   }
@@ -1512,6 +1517,68 @@ class _AddressEditorState extends State<_AddressEditor> {
         _regionError = null;
         _autoSyncedFromMap = false;
       });
+
+      await _syncMapToSelectedRegion(
+        district: res.district,
+        city: res.city,
+        province: res.province,
+      );
+    }
+  }
+
+  Future<void> _syncMapToSelectedRegion({
+    String? district,
+    String? city,
+    String? province,
+  }) async {
+    final jalan = _address.text.trim();
+    final kec = district ?? _district ?? '';
+    final kota = city ?? _city ?? '';
+    final prov = province ?? _province ?? '';
+
+    if (jalan.isEmpty && kec.isEmpty && kota.isEmpty && prov.isEmpty) return;
+
+    setState(() {
+      _isSearchingMap = true;
+      _geoErrorMsg = null;
+    });
+
+    try {
+      final queryParams = <String, String>{};
+      if (jalan.isNotEmpty) queryParams['jalan'] = jalan;
+      if (kec.isNotEmpty) queryParams['kecamatan'] = kec;
+      if (kota.isNotEmpty) queryParams['kota'] = kota;
+      if (prov.isNotEmpty) queryParams['provinsi'] = prov;
+
+      final res = await ApiClient.instance.get(
+        '/alamat/geocode',
+        query: queryParams,
+        auth: false,
+      );
+
+      if (res['success'] == true && res['found'] == true) {
+        final lat = (res['latitude'] as num).toDouble();
+        final lng = (res['longitude'] as num).toDouble();
+        if (mounted) {
+          setState(() {
+            _latitude = lat;
+            _longitude = lng;
+            _pinAddressHint = res['display_name'] as String?;
+          });
+          try {
+            final double zoom = jalan.isNotEmpty
+                ? 16.5
+                : (kec.isNotEmpty ? 14.5 : (kota.isNotEmpty ? 12.5 : 9.5));
+            _mapController.move(LatLng(lat, lng), zoom);
+          } catch (_) {}
+        }
+      }
+    } catch (_) {
+      // Non-blocking auto-sync
+    } finally {
+      if (mounted) {
+        setState(() => _isSearchingMap = false);
+      }
     }
   }
 
@@ -1783,6 +1850,25 @@ class _AddressEditorState extends State<_AddressEditor> {
             ),
             const SizedBox(height: 14),
 
+            // Field: Detail Lainnya (Cth: Blok / Unit No., Patokan)
+            Text(
+              'Detail Lainnya (Cth: Blok / Unit No., Patokan)',
+              style: GoogleFonts.plusJakartaSans(
+                fontSize: 12,
+                fontWeight: FontWeight.w700,
+                color: const Color(0xFF6B5E51),
+              ),
+            ),
+            const SizedBox(height: 6),
+            TextFormField(
+              controller: _detailLainnya,
+              style: GoogleFonts.plusJakartaSans(fontSize: 13),
+              decoration: _inputDecoration(
+                hint: 'Detail Lainnya (Cth: Blok / Unit No., Patokan)',
+              ),
+            ),
+            const SizedBox(height: 14),
+
             // Baris 4: Titik Pin Lokasi (Peta)
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -1809,45 +1895,6 @@ class _AddressEditorState extends State<_AddressEditor> {
                         ),
                       ),
                     ],
-                  ),
-                ),
-                const SizedBox(width: 8),
-                OutlinedButton.icon(
-                  style: OutlinedButton.styleFrom(
-                    backgroundColor: const Color(0xFFFAF3EA),
-                    side: const BorderSide(color: Color(0xFFDECDB8)),
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 10,
-                      vertical: 6,
-                    ),
-                    minimumSize: Size.zero,
-                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(8),
-                    ),
-                  ),
-                  onPressed: _isLocating ? null : _getCurrentLocation,
-                  icon: _isLocating
-                      ? const SizedBox(
-                          width: 14,
-                          height: 14,
-                          child: CircularProgressIndicator(
-                            strokeWidth: 2,
-                            color: Color(0xFF8C6226),
-                          ),
-                        )
-                      : const Icon(
-                          Icons.my_location,
-                          size: 14,
-                          color: Color(0xFF8C6226),
-                        ),
-                  label: Text(
-                    _isLocating ? 'Mencari...' : 'Gunakan Lokasi Saya',
-                    style: GoogleFonts.plusJakartaSans(
-                      fontSize: 11,
-                      fontWeight: FontWeight.w600,
-                      color: const Color(0xFF8C6226),
-                    ),
                   ),
                 ),
               ],
@@ -1987,8 +2034,8 @@ class _AddressEditorState extends State<_AddressEditor> {
                       ),
                     ),
 
-                    // Resolving address indicator overlay
-                    if (_isResolvingAddress)
+                    // Resolving address / Searching map indicator overlay
+                    if (_isResolvingAddress || _isSearchingMap)
                       Positioned(
                         top: 10,
                         right: 10,
@@ -2021,7 +2068,9 @@ class _AddressEditorState extends State<_AddressEditor> {
                               ),
                               const SizedBox(width: 6),
                               Text(
-                                'Mencari nama jalan...',
+                                _isSearchingMap
+                                    ? 'Menyesuaikan peta...'
+                                    : 'Mencari nama jalan...',
                                 style: GoogleFonts.plusJakartaSans(
                                   fontSize: 10,
                                   fontWeight: FontWeight.w600,
@@ -2638,101 +2687,6 @@ class _AddressEditorState extends State<_AddressEditor> {
     }
   }
 
-  Future<void> _getCurrentLocation() async {
-    setState(() {
-      _isLocating = true;
-      _geoErrorMsg = null;
-    });
-
-    try {
-      final serviceEnabled = await Geolocator.isLocationServiceEnabled();
-      if (!serviceEnabled) {
-        setState(() {
-          _geoErrorMsg =
-              'Layanan GPS/lokasi di perangkat belum aktif. Silakan aktifkan GPS atau ketuk lokasi di peta.';
-          _isLocating = false;
-        });
-        return;
-      }
-
-      LocationPermission permission = await Geolocator.checkPermission();
-      if (permission == LocationPermission.denied) {
-        permission = await Geolocator.requestPermission();
-        if (permission == LocationPermission.denied) {
-          setState(() {
-            _geoErrorMsg =
-                'Izin akses lokasi ditolak oleh pengguna. Anda tetap dapat menentukan titik dengan mengetuk peta.';
-            _isLocating = false;
-          });
-          return;
-        }
-      }
-
-      if (permission == LocationPermission.deniedForever) {
-        setState(() {
-          _geoErrorMsg =
-              'Izin lokasi ditolak permanen di pengaturan HP. Silakan ketuk peta langsung untuk menentukan titik pin.';
-          _isLocating = false;
-        });
-        return;
-      }
-
-      // Coba ambil lokasi terakhir yang tersimpan dulu (sangat cepat & hemat baterai)
-      Position? pos = await Geolocator.getLastKnownPosition();
-
-      // Jika belum ada, minta posisi live dengan akurasi medium (cepat di dalam maupun luar ruangan)
-      pos ??= await Geolocator.getCurrentPosition(
-        locationSettings: const LocationSettings(
-          accuracy: LocationAccuracy.medium,
-          timeLimit: Duration(seconds: 12),
-        ),
-      );
-
-      final lat = double.parse(pos.latitude.toStringAsFixed(7));
-      final lng = double.parse(pos.longitude.toStringAsFixed(7));
-
-      if (mounted) {
-        setState(() {
-          _latitude = lat;
-          _longitude = lng;
-        });
-        try {
-          _mapController.move(LatLng(lat, lng), 16.5);
-        } catch (_) {}
-        await _reverseGeocode(lat, lng);
-      }
-    } catch (e) {
-      if (mounted) {
-        final errText = e.toString().toLowerCase();
-        String msg = 'Gagal mendeteksi lokasi otomatis.';
-        if (errText.contains('missingplugin') || errText.contains('channel')) {
-          msg =
-              'Plugin GPS belum terpasang di sistem aplikasi HP saat ini.\n'
-              'Solusi: Lakukan STOP aplikasi di terminal/VS Code, lalu jalankan "flutter run" ulang agar plugin native dan izin lokasi terkompilasi ke dalam APK.';
-        } else if (errText.contains('timeout')) {
-          msg =
-              'Waktu pencarian sinyal GPS habis (bisa karena berada di dalam ruangan).\n'
-              'Tips: Silakan coba lagi atau langsung ketuk lokasi rumah Anda pada peta.';
-        } else if (errText.contains('permission')) {
-          msg =
-              'Izin lokasi Android belum aktif di APK yang sedang berjalan.\n'
-              'Solusi: Restart penuh aplikasi dengan "flutter run" ulang agar AndroidManifest baru dimuat.';
-        } else {
-          msg =
-              'Gagal mendeteksi lokasi: $e.\n'
-              'Tips: Anda tetap bisa langsung mengetuk lokasi pada peta.';
-        }
-        setState(() {
-          _geoErrorMsg = msg;
-        });
-      }
-    } finally {
-      if (mounted) {
-        setState(() => _isLocating = false);
-      }
-    }
-  }
-
   Future<void> _save() async {
     if (!_formKey.currentState!.validate()) return;
     if (_province == null || _province!.isEmpty) {
@@ -2759,6 +2713,7 @@ class _AddressEditorState extends State<_AddressEditor> {
           recipient: _recipient.text.trim(),
           phone: _phone.text.trim(),
           address: _address.text.trim(),
+          detailLainnya: _detailLainnya.text.trim(),
           province: _province,
           provinceId: _provinceId,
           city: _city,
