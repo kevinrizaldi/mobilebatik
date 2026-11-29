@@ -447,7 +447,6 @@ class _KatalogScreenState extends State<KatalogScreen> {
                         return _KatalogProductCard(
                           r: r,
                           name: p['name']?.toString() ?? '',
-                          category: p['category']?.toString() ?? '',
                           price: p['price']?.toString() ?? 'Rp 0',
                           originalPrice: p['originalPrice']?.toString(),
                           rating: p['rating']?.toString() ?? '5.0',
@@ -468,7 +467,6 @@ class _KatalogScreenState extends State<KatalogScreen> {
 class _KatalogProductCard extends StatelessWidget {
   final Responsive r;
   final String name;
-  final String category;
   final String price;
   final String? originalPrice;
   final String rating;
@@ -479,7 +477,6 @@ class _KatalogProductCard extends StatelessWidget {
   const _KatalogProductCard({
     required this.r,
     required this.name,
-    required this.category,
     required this.price,
     this.originalPrice,
     required this.rating,
@@ -581,15 +578,6 @@ class _KatalogProductCard extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(
-                      category,
-                      style: GoogleFonts.plusJakartaSans(
-                        fontSize: r.fontXs,
-                        fontWeight: FontWeight.w500,
-                        color: AppTheme.textSubtle,
-                      ),
-                    ),
-                    SizedBox(height: r.spacingXs),
                     Text(
                       name,
                       style: GoogleFonts.plusJakartaSans(
