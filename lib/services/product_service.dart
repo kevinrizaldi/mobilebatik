@@ -87,6 +87,16 @@ class ProductService {
         ? (raw['rating'] as num).toDouble()
         : double.tryParse(raw['rating']?.toString() ?? '0') ?? 0;
 
+    final rawSold = raw['terjual'] ?? raw['sold'] ?? raw['reviews_count'] ?? 0;
+    final soldCount = (rawSold is num)
+        ? rawSold.toInt()
+        : int.tryParse(rawSold.toString()) ?? 0;
+
+    final rawReviewsCount = raw['reviews_count'] ?? raw['review_count'] ?? 0;
+    final reviewsCount = (rawReviewsCount is num)
+        ? rawReviewsCount.toInt()
+        : int.tryParse(rawReviewsCount.toString()) ?? 0;
+
     return {
       'id': raw['id'],
       'sku': raw['sku'],
@@ -102,7 +112,9 @@ class ProductService {
       'sizeGuide': raw['panduan_ukuran']?.toString() ?? '',
       'sizeStock': raw['size_stock'] is Map ? raw['size_stock'] : {},
       'rating': ratingVal > 0 ? ratingVal.toStringAsFixed(1) : '5.0',
-      'sold': (raw['reviews_count'] ?? 0).toString(),
+      'sold': soldCount.toString(),
+      'terjual': soldCount,
+      'reviewsCount': reviewsCount,
       'isFeatured': raw['is_featured'] == true,
       'imageUrl': raw['image_url']?.toString() ?? '',
       'otherImages': raw['other_images'] is List ? raw['other_images'] : [],
