@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'router/app_router.dart';
 import 'services/api_client.dart';
 import 'services/auth_service.dart';
+import 'services/fcm_service.dart';
 import 'theme/app_theme.dart';
 
 Future<void> main() async {
@@ -10,6 +11,10 @@ Future<void> main() async {
   // sesi hidup → /home; guard rute terproteksi tetap aktif.
   await ApiClient.instance.getToken();
   await AuthService.instance.restoreSession();
+
+  // Inisialisasi Firebase Cloud Messaging & Push Notification
+  await FcmService.instance.initialize();
+
   runApp(const MobileBatikAuthApp());
 }
 

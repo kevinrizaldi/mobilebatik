@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "950526112383",
+    "project_id": "hamzahstyle-4614a",
+    "storage_bucket": "hamzahstyle-4614a.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:950526112383:android:77d453483b570f304b454a",
+        "android_client_info": {
+          "package_name": "com.hamzahstyle.mobilebatik"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBzi07ANQ6r0COAVlYwqkbuIdekAALV6i8"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

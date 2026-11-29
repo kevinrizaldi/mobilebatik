@@ -1114,7 +1114,7 @@ class _DetailProdukScreenState extends State<DetailProdukScreen> {
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                const Text('🧵', style: TextStyle(fontSize: 16)),
+                const Icon(Icons.texture_rounded, size: 18, color: AppTheme.primaryBlack),
                 const SizedBox(width: 8),
                 Text(
                   'Lembaran Kain Batik (2,4 m × 1,15 m)',

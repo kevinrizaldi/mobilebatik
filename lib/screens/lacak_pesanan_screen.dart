@@ -22,6 +22,7 @@ class LacakPesananScreen extends StatelessWidget {
       'Selesai' => 4,
       'Dikirim' => 3,
       'Diproses' => 2,
+      'Menunggu Diproses' => 1,
       'Menunggu Pembayaran' => 0,
       _ => 1,
     };

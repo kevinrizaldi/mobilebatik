@@ -5,6 +5,7 @@ import '../data/profile_store.dart';
 import '../services/auth_service.dart';
 import '../theme/app_theme.dart';
 import '../utils/responsive.dart';
+import '../widgets/batik_header_logo.dart';
 import '../widgets/bottom_nav_bar.dart';
 import '../widgets/notification_button.dart';
 
@@ -102,51 +103,13 @@ class _ProfilScreenState extends State<ProfilScreen> {
       surfaceTintColor: Colors.transparent,
       automaticallyImplyLeading: false,
       titleSpacing: r.pagePaddingH,
-      title: Row(
-        children: [
-          Container(
-            width: 36,
-            height: 36,
-            decoration: BoxDecoration(
-              color: AppTheme.primaryDark,
-              borderRadius: BorderRadius.circular(7),
-            ),
-            alignment: Alignment.center,
-            child: Text(
-              'HS',
-              style: GoogleFonts.outfit(
-                color: Colors.white,
-                fontWeight: FontWeight.w700,
-                fontSize: 14,
-              ),
-            ),
-          ),
-          const SizedBox(width: 9),
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(
-                'HAMZAH',
-                style: GoogleFonts.plusJakartaSans(
-                  fontSize: 13,
-                  fontWeight: FontWeight.w800,
-                  color: AppTheme.textMain,
-                  height: 1.1,
-                ),
-              ),
-              Text(
-                'OFFICIAL',
-                style: GoogleFonts.plusJakartaSans(
-                  fontSize: 9,
-                  fontWeight: FontWeight.w500,
-                  color: AppTheme.textSubtle,
-                  letterSpacing: 0.5,
-                ),
-              ),
-            ],
-          ),
-        ],
+      title: const BatikAppBarLogo(
+        title: 'HAMZAH',
+        subtitle: 'OFFICIAL',
+        titleFontSize: 13,
+        titleFontWeight: FontWeight.w800,
+        subtitleFontSize: 9,
+        subtitleLetterSpacing: 0.5,
       ),
       actions: [
         NotificationButton(

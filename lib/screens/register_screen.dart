@@ -102,10 +102,12 @@ class _RegisterScreenState extends State<RegisterScreen> {
         if (!mounted) return;
         setState(() => _isLoading = false);
 
+        final registeredEmail = _emailController.text.trim();
+
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(
-              'Pendaftaran berhasil! Selamat datang di Hamzah Style.',
+              'Pendaftaran berhasil! Silakan masukkan kode OTP yang dikirim ke email Anda.',
               style: GoogleFonts.plusJakartaSans(color: Colors.white),
             ),
             backgroundColor: AppTheme.successGreen,
@@ -113,7 +115,10 @@ class _RegisterScreenState extends State<RegisterScreen> {
           ),
         );
 
-        context.go('/home');
+        context.push('/otp-verification', extra: {
+          'email': registeredEmail,
+          'action': 'register',
+        });
       } on ApiException catch (e) {
         if (!mounted) return;
         setState(() => _isLoading = false);

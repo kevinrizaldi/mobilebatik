@@ -4,14 +4,20 @@ import 'package:flutter/services.dart' show FilteringTextInputFormatter;
 import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../services/api_client.dart';
+import '../services/auth_service.dart';
 import '../theme/app_theme.dart';
 import '../utils/responsive.dart';
 import '../widgets/batik_header_logo.dart';
 
 class OtpVerificationScreen extends StatefulWidget {
   final String email;
+  final String action; // 'register' or 'forgot_password'
 
-  const OtpVerificationScreen({super.key, required this.email});
+  const OtpVerificationScreen({
+    super.key,
+    required this.email,
+    this.action = 'forgot_password',
+  });
 
   @override
   State<OtpVerificationScreen> createState() => _OtpVerificationScreenState();
@@ -129,20 +135,42 @@ class _OtpVerificationScreenState extends State<OtpVerificationScreen> {
     setState(() => _isVerifying = true);
 
     try {
-      final res = await ApiClient.instance.post(
-        '/verify-otp',
-        body: {'email': widget.email, 'otp': otp},
-        auth: false,
-      );
+      if (widget.action == 'register') {
+        await AuthService.instance.verifyRegisterOtp(
+          email: widget.email,
+          otp: otp,
+        );
 
-      if (!mounted) return;
+        if (!mounted) return;
 
-      // Pakai go() agar seluruh navigation stack diganti dari awal →
-      // OTP screen benar-benar hilang, user tidak bisa kembali ke sini.
-      context.go('/reset-password', extra: {
-        'token': res['token'] as String,
-        'email': res['email'] as String,
-      });
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              'Verifikasi akun berhasil! Selamat datang di Hamzah Style.',
+              style: GoogleFonts.plusJakartaSans(color: Colors.white),
+            ),
+            backgroundColor: AppTheme.successGreen,
+            behavior: SnackBarBehavior.floating,
+          ),
+        );
+
+        context.go('/home');
+      } else {
+        final res = await ApiClient.instance.post(
+          '/verify-otp',
+          body: {'email': widget.email, 'otp': otp},
+          auth: false,
+        );
+
+        if (!mounted) return;
+
+        // Pakai go() agar seluruh navigation stack diganti dari awal →
+        // OTP screen benar-benar hilang, user tidak bisa kembali ke sini.
+        context.go('/reset-password', extra: {
+          'token': res['token'] as String,
+          'email': res['email'] as String,
+        });
+      }
     } on ApiException catch (e) {
       if (!mounted) return;
       setState(() => _isVerifying = false);
@@ -166,11 +194,15 @@ class _OtpVerificationScreenState extends State<OtpVerificationScreen> {
     setState(() => _isResending = true);
 
     try {
-      await ApiClient.instance.post(
-        '/forgot-password',
-        body: {'email': widget.email},
-        auth: false,
-      );
+      if (widget.action == 'register') {
+        await AuthService.instance.resendRegisterOtp(email: widget.email);
+      } else {
+        await ApiClient.instance.post(
+          '/forgot-password',
+          body: {'email': widget.email},
+          auth: false,
+        );
+      }
 
       if (!mounted) return;
 
@@ -242,7 +274,12 @@ class _OtpVerificationScreenState extends State<OtpVerificationScreen> {
               constraints: BoxConstraints(maxWidth: r.formMaxWidth),
               child: Column(
                 children: [
-                  BatikHeaderLogo(tag: 'VERIFIKASI KEAMANAN', compact: isLandscape),
+                  BatikHeaderLogo(
+                    tag: widget.action == 'register'
+                        ? 'VERIFIKASI EMAIL'
+                        : 'VERIFIKASI KEAMANAN',
+                    compact: isLandscape,
+                  ),
                   SizedBox(height: isLandscape ? 12 : 28),
 
                   // Card
@@ -281,7 +318,9 @@ class _OtpVerificationScreenState extends State<OtpVerificationScreen> {
                         const SizedBox(height: 16),
 
                         Text(
-                          'Masukkan Kode OTP',
+                          widget.action == 'register'
+                              ? 'Verifikasi Akun Baru'
+                              : 'Masukkan Kode OTP',
                           textAlign: TextAlign.center,
                           style: GoogleFonts.outfit(
                             fontSize: 22,
@@ -291,7 +330,9 @@ class _OtpVerificationScreenState extends State<OtpVerificationScreen> {
                         ),
                         const SizedBox(height: 6),
                         Text(
-                          'Kode 6 digit telah dikirim ke:\n${_maskEmail(widget.email)}',
+                          widget.action == 'register'
+                              ? 'Masukkan 6 digit kode OTP yang telah dikirimkan ke email:\n${_maskEmail(widget.email)}'
+                              : 'Kode 6 digit telah dikirim ke:\n${_maskEmail(widget.email)}',
                           textAlign: TextAlign.center,
                           style: GoogleFonts.plusJakartaSans(
                             fontSize: 13,

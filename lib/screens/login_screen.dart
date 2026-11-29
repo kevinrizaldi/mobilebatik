@@ -53,6 +53,12 @@ class _LoginScreenState extends State<LoginScreen> {
     } on ApiException catch (e) {
       if (!mounted) return;
       setState(() => _isLoading = false);
+
+      final email = _emailController.text.trim();
+      final isUnverified = e.statusCode == 403 &&
+          (e.message.toLowerCase().contains('belum diverifikasi') ||
+              e.message.toLowerCase().contains('verifikasi'));
+
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
@@ -62,6 +68,18 @@ class _LoginScreenState extends State<LoginScreen> {
           backgroundColor: AppTheme.errorRed,
           behavior: SnackBarBehavior.floating,
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+          action: isUnverified && email.isNotEmpty
+              ? SnackBarAction(
+                  label: 'Verifikasi',
+                  textColor: Colors.amberAccent,
+                  onPressed: () {
+                    context.push('/otp-verification', extra: {
+                      'email': email,
+                      'action': 'register',
+                    });
+                  },
+                )
+              : null,
         ),
       );
     }
