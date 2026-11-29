@@ -20,11 +20,13 @@ class DetailProdukScreen extends StatefulWidget {
 
 class _DetailProdukScreenState extends State<DetailProdukScreen> {
   int _selectedImageIndex = 0;
-  String _selectedSize = 'L';
+  String _selectedSize = '';
+  String? _sizeError;
   int _quantity = 1;
   bool _isAddingToCart = false;
   Map<String, dynamic>? _fetchedProduct;
   List<Map<String, dynamic>> _fallbackRelated = [];
+  final GlobalKey _sizeSectionKey = GlobalKey();
 
   List<String> get _sizes {
     final sizeStock = productData['sizeStock'];
@@ -92,11 +94,66 @@ class _DetailProdukScreenState extends State<DetailProdukScreen> {
     }
   }
 
+  bool get _isKainCategory {
+    final category = (productData['category']?.toString() ?? '').toLowerCase();
+    return category.contains('kain');
+  }
+
   void _syncSizesSelection() {
     final available = _sizes;
-    if (available.isNotEmpty && !available.contains(_selectedSize)) {
-      _selectedSize = available.first;
+    if (_isKainCategory || (available.length == 1 && available.first.toLowerCase() == 'all size')) {
+      _selectedSize = available.isNotEmpty ? available.first : 'All Size';
+      _sizeError = null;
+      return;
     }
+    if (_selectedSize.isNotEmpty && !available.contains(_selectedSize)) {
+      _selectedSize = '';
+    }
+  }
+
+  bool _ensureSizeSelected() {
+    if (_selectedSize.isNotEmpty) {
+      return true;
+    }
+    setState(() {
+      _sizeError = 'Silakan pilih ukuran terlebih dahulu.';
+    });
+    final ctx = _sizeSectionKey.currentContext;
+    if (ctx != null) {
+      Scrollable.ensureVisible(
+        ctx,
+        duration: const Duration(milliseconds: 280),
+        alignment: 0.25,
+      );
+    }
+    ScaffoldMessenger.of(context).hideCurrentSnackBar();
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Row(
+          children: [
+            const Icon(
+              Icons.warning_amber_rounded,
+              color: Colors.white,
+              size: 20,
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Text(
+                'Silakan pilih ukuran terlebih dahulu sebelum melanjutkan.',
+                style: GoogleFonts.plusJakartaSans(color: Colors.white),
+              ),
+            ),
+          ],
+        ),
+        backgroundColor: AppTheme.errorRed,
+        behavior: SnackBarBehavior.floating,
+        duration: const Duration(seconds: 2),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(10),
+        ),
+      ),
+    );
+    return false;
   }
 
   Future<void> _loadDetailIfNeeded() async {
@@ -145,6 +202,7 @@ class _DetailProdukScreenState extends State<DetailProdukScreen> {
   }
 
   Future<void> _addToCart() async {
+    if (!_ensureSizeSelected()) return;
     if (!ApiClient.instance.isLoggedIn) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
@@ -1081,132 +1139,183 @@ class _DetailProdukScreenState extends State<DetailProdukScreen> {
       );
     }
 
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: [
-            Flexible(
-              child: Text(
-                'Pilih Ukuran',
-                style: GoogleFonts.outfit(
-                  fontSize: r.fontMd,
-                  fontWeight: FontWeight.w700,
-                  color: AppTheme.textMain,
-                ),
-              ),
-            ),
-            const SizedBox(width: 8),
-            GestureDetector(
-              onTap: () => _showSizeGuide(context, r),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  const Icon(
-                    Icons.straighten_rounded,
-                    size: 15,
-                    color: AppTheme.terracotta,
+    return AnimatedContainer(
+      key: _sizeSectionKey,
+      duration: const Duration(milliseconds: 200),
+      padding: _sizeError != null ? const EdgeInsets.all(12) : EdgeInsets.zero,
+      decoration: _sizeError != null
+          ? BoxDecoration(
+              color: const Color(0xFFFFF5F5),
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(color: AppTheme.errorRed.withValues(alpha: 0.45)),
+            )
+          : null,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          SizedBox(
+            width: double.infinity,
+            child: Wrap(
+              alignment: WrapAlignment.spaceBetween,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              spacing: 8,
+              runSpacing: 4,
+              children: [
+                Text.rich(
+                  TextSpan(
+                    text: 'Pilih Ukuran',
+                    style: GoogleFonts.outfit(
+                      fontSize: r.fontMd,
+                      fontWeight: FontWeight.w700,
+                      color: AppTheme.textMain,
+                    ),
+                    children: [
+                      TextSpan(
+                        text: ' *',
+                        style: GoogleFonts.outfit(
+                          fontSize: r.fontMd,
+                          fontWeight: FontWeight.w700,
+                          color: AppTheme.errorRed,
+                        ),
+                      ),
+                    ],
                   ),
-                  const SizedBox(width: 4),
-                  Text(
-                    'Panduan Ukuran',
-                    style: GoogleFonts.plusJakartaSans(
-                      fontSize: r.fontSm,
-                      fontWeight: FontWeight.w600,
-                      color: AppTheme.terracotta,
-                      decoration: TextDecoration.underline,
+                ),
+                GestureDetector(
+                  onTap: () => _showSizeGuide(context, r),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const Icon(
+                        Icons.straighten_rounded,
+                        size: 15,
+                        color: AppTheme.terracotta,
+                      ),
+                      const SizedBox(width: 4),
+                      Text(
+                        'Panduan Ukuran',
+                        style: GoogleFonts.plusJakartaSans(
+                          fontSize: r.fontSm,
+                          fontWeight: FontWeight.w600,
+                          color: AppTheme.terracotta,
+                          decoration: TextDecoration.underline,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+          SizedBox(height: r.spacingSm),
+          Row(
+            children: _sizes.map((size) {
+              final isSelected = _selectedSize == size;
+              return Expanded(
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 4),
+                  child: InkWell(
+                    onTap: () => setState(() {
+                      _selectedSize = isSelected ? '' : size;
+                      _sizeError = null;
+                      if (_selectedSize.isNotEmpty) {
+                        final sizeStock = productData['sizeStock'];
+                        final maxStock = sizeStock is Map
+                            ? (sizeStock[_selectedSize] ?? productData['stock'] ?? 0)
+                            : (productData['stock'] ?? 0);
+                        final maxInt = maxStock is int ? maxStock : int.tryParse('$maxStock') ?? 0;
+                        if (maxInt > 0 && _quantity > maxInt) {
+                          _quantity = maxInt;
+                        } else if (maxInt <= 0) {
+                          _quantity = 1;
+                        }
+                      }
+                    }),
+                    borderRadius: BorderRadius.circular(8),
+                    child: AnimatedContainer(
+                      duration: const Duration(milliseconds: 200),
+                      padding: const EdgeInsets.symmetric(vertical: 10),
+                      alignment: Alignment.center,
+                      decoration: BoxDecoration(
+                        color: isSelected ? AppTheme.terracotta : AppTheme.bgCard,
+                        borderRadius: BorderRadius.circular(8),
+                        border: Border.all(
+                          color: isSelected
+                              ? AppTheme.terracotta
+                              : AppTheme.borderLight,
+                          width: 1.5,
+                        ),
+                        boxShadow: isSelected
+                            ? [
+                                BoxShadow(
+                                  color: AppTheme.terracotta.withValues(
+                                    alpha: 0.2,
+                                  ),
+                                  blurRadius: 6,
+                                  offset: const Offset(0, 2),
+                                ),
+                              ]
+                            : null,
+                      ),
+                      child: Builder(builder: (context) {
+                        final sizeStock = productData['sizeStock'];
+                        final stockCount = sizeStock is Map ? (sizeStock[size] ?? 0) : 0;
+                        return Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(
+                              size,
+                              style: GoogleFonts.plusJakartaSans(
+                                fontSize: r.fontSm,
+                                fontWeight: FontWeight.w700,
+                                color: isSelected ? Colors.white : AppTheme.textMain,
+                              ),
+                            ),
+                            if (stockCount is int || stockCount is double)
+                              Text(
+                                '$stockCount pcs',
+                                style: GoogleFonts.plusJakartaSans(
+                                  fontSize: r.fontXs,
+                                  fontWeight: FontWeight.w400,
+                                  color: isSelected
+                                      ? Colors.white.withValues(alpha: 0.85)
+                                      : AppTheme.textSubtle,
+                                ),
+                              ),
+                          ],
+                        );
+                      }),
                     ),
                   ),
-                ],
-              ),
+                ),
+              );
+            }).toList(),
+          ),
+          if (_sizeError != null) ...[
+            const SizedBox(height: 10),
+            Row(
+              children: [
+                const Icon(
+                  Icons.error_outline_rounded,
+                  size: 16,
+                  color: AppTheme.errorRed,
+                ),
+                const SizedBox(width: 6),
+                Expanded(
+                  child: Text(
+                    _sizeError!,
+                    style: GoogleFonts.plusJakartaSans(
+                      fontSize: r.fontXs,
+                      fontWeight: FontWeight.w600,
+                      color: AppTheme.errorRed,
+                    ),
+                  ),
+                ),
+              ],
             ),
           ],
-        ),
-        SizedBox(height: r.spacingSm),
-        Row(
-          children: _sizes.map((size) {
-            final isSelected = _selectedSize == size;
-            return Expanded(
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 4),
-                child: InkWell(
-                  onTap: () {
-                    setState(() {
-                      _selectedSize = size;
-                      final sizeStock = productData['sizeStock'];
-                      final maxStock = sizeStock is Map
-                          ? (sizeStock[size] ?? productData['stock'] ?? 0)
-                          : (productData['stock'] ?? 0);
-                      final maxInt = maxStock is int ? maxStock : int.tryParse('$maxStock') ?? 0;
-                      if (maxInt > 0 && _quantity > maxInt) {
-                        _quantity = maxInt;
-                      } else if (maxInt <= 0) {
-                        _quantity = 1;
-                      }
-                    });
-                  },
-                  borderRadius: BorderRadius.circular(8),
-                  child: AnimatedContainer(
-                    duration: const Duration(milliseconds: 200),
-                    padding: const EdgeInsets.symmetric(vertical: 10),
-                    alignment: Alignment.center,
-                    decoration: BoxDecoration(
-                      color: isSelected ? AppTheme.terracotta : AppTheme.bgCard,
-                      borderRadius: BorderRadius.circular(8),
-                      border: Border.all(
-                        color: isSelected
-                            ? AppTheme.terracotta
-                            : AppTheme.borderLight,
-                        width: 1.5,
-                      ),
-                      boxShadow: isSelected
-                          ? [
-                              BoxShadow(
-                                color: AppTheme.terracotta.withValues(
-                                  alpha: 0.2,
-                                ),
-                                blurRadius: 6,
-                                offset: const Offset(0, 2),
-                              ),
-                            ]
-                          : null,
-                    ),
-                    child: Builder(builder: (context) {
-                      final sizeStock = productData['sizeStock'];
-                      final stockCount = sizeStock is Map ? (sizeStock[size] ?? 0) : 0;
-                      return Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Text(
-                            size,
-                            style: GoogleFonts.plusJakartaSans(
-                              fontSize: r.fontSm,
-                              fontWeight: FontWeight.w700,
-                              color: isSelected ? Colors.white : AppTheme.textMain,
-                            ),
-                          ),
-                          if (stockCount is int || stockCount is double)
-                            Text(
-                              '$stockCount pcs',
-                              style: GoogleFonts.plusJakartaSans(
-                                fontSize: r.fontXs,
-                                fontWeight: FontWeight.w400,
-                                color: isSelected
-                                    ? Colors.white.withValues(alpha: 0.85)
-                                    : AppTheme.textSubtle,
-                              ),
-                            ),
-                        ],
-                      );
-                    }),
-                  ),
-                ),
-              ),
-            );
-          }).toList(),
-        ),
-      ],
+        ],
+      ),
     );
   }
 
@@ -1933,6 +2042,7 @@ class _DetailProdukScreenState extends State<DetailProdukScreen> {
   }
 
   void _showCheckoutConfirmation(Responsive r) {
+    if (!_ensureSizeSelected()) return;
     final rawId = productData['id'];
     final productId = rawId is int ? rawId : int.tryParse('$rawId');
     final rawPrice = productData['rawPrice'];
