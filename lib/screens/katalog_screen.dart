@@ -504,8 +504,8 @@ class _KatalogProductCard extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Expanded(
-              flex: 5,
+            AspectRatio(
+              aspectRatio: 1.0,
               child: ClipRRect(
                 borderRadius: BorderRadius.vertical(
                   top: Radius.circular(r.cardRadius),
@@ -572,7 +572,6 @@ class _KatalogProductCard extends StatelessWidget {
               ),
             ),
             Expanded(
-              flex: 4,
               child: Padding(
                 padding: EdgeInsets.all(r.spacingSm),
                 child: Column(
@@ -584,28 +583,39 @@ class _KatalogProductCard extends StatelessWidget {
                         fontSize: r.fontSm + 1,
                         fontWeight: FontWeight.w600,
                         color: AppTheme.textMain,
-                        height: 1.3,
+                        height: 1.25,
                       ),
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
                     ),
                     const Spacer(),
-                    if (originalPrice != null)
-                      Text(
-                        originalPrice!,
-                        style: GoogleFonts.plusJakartaSans(
-                          fontSize: r.fontXs + 1,
-                          color: AppTheme.textSubtle,
-                          decoration: TextDecoration.lineThrough,
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.baseline,
+                      textBaseline: TextBaseline.alphabetic,
+                      children: [
+                        Text(
+                          price,
+                          style: GoogleFonts.outfit(
+                            fontSize: r.fontLg - 1,
+                            fontWeight: FontWeight.w700,
+                            color: AppTheme.primaryDark,
+                          ),
                         ),
-                      ),
-                    Text(
-                      price,
-                      style: GoogleFonts.outfit(
-                        fontSize: r.fontLg - 1,
-                        fontWeight: FontWeight.w700,
-                        color: AppTheme.primaryDark,
-                      ),
+                        if (originalPrice != null) ...[
+                          const SizedBox(width: 4),
+                          Flexible(
+                            child: Text(
+                              originalPrice!,
+                              style: GoogleFonts.plusJakartaSans(
+                                fontSize: r.fontXs,
+                                color: AppTheme.textSubtle,
+                                decoration: TextDecoration.lineThrough,
+                              ),
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                        ],
+                      ],
                     ),
                     SizedBox(height: r.spacingXs),
                     Row(
