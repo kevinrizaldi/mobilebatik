@@ -232,7 +232,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
                     Text(
-                      'Produk Unggulan',
+                      'Produk Utama',
                       style: GoogleFonts.outfit(
                         fontSize: r.fontLg,
                         fontWeight: FontWeight.w700,
@@ -318,11 +318,12 @@ class _HomeScreenState extends State<HomeScreen> {
                         rating: p['rating']?.toString() ?? '5.0',
                         sold: p['sold']?.toString() ?? '0',
                         imageUrl: p['imageUrl']?.toString() ?? '',
+                        isFeatured: p['isFeatured'] == true,
                         onTap: () => context.push('/detail-produk', extra: p),
                       );
                     },
-                    childCount: _featuredProducts.length > 6
-                        ? 6
+                    childCount: _featuredProducts.length > 8
+                        ? 8
                         : _featuredProducts.length,
                   ),
                 ),
@@ -788,6 +789,7 @@ class _ProductCard extends StatelessWidget {
   final String rating;
   final String sold;
   final String imageUrl;
+  final bool isFeatured;
   final VoidCallback onTap;
 
   const _ProductCard({
@@ -799,6 +801,7 @@ class _ProductCard extends StatelessWidget {
     required this.rating,
     required this.sold,
     required this.imageUrl,
+    this.isFeatured = false,
     required this.onTap,
   });
 
@@ -881,6 +884,30 @@ class _ProductCard extends StatelessWidget {
                               fontSize: r.fontXs - 1,
                               fontWeight: FontWeight.w700,
                               color: Colors.white,
+                            ),
+                          ),
+                        ),
+                      ),
+
+                    if (isFeatured)
+                      Positioned(
+                        top: 8,
+                        left: originalPrice != null ? 62 : 8,
+                        child: Container(
+                          padding: EdgeInsets.symmetric(
+                            horizontal: r.spacingSm,
+                            vertical: 3,
+                          ),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFF1C130D),
+                            borderRadius: BorderRadius.circular(5),
+                          ),
+                          child: Text(
+                            'UTAMA',
+                            style: GoogleFonts.plusJakartaSans(
+                              fontSize: r.fontXs - 1,
+                              fontWeight: FontWeight.w700,
+                              color: const Color(0xFFE5C38E),
                             ),
                           ),
                         ),

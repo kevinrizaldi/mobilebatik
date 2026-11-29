@@ -103,6 +103,7 @@ class ProductService {
       'sizeStock': raw['size_stock'] is Map ? raw['size_stock'] : {},
       'rating': ratingVal > 0 ? ratingVal.toStringAsFixed(1) : '5.0',
       'sold': (raw['reviews_count'] ?? 0).toString(),
+      'isFeatured': raw['is_featured'] == true,
       'imageUrl': raw['image_url']?.toString() ?? '',
       'otherImages': raw['other_images'] is List ? raw['other_images'] : [],
       'reviews': raw['reviews'] is List ? raw['reviews'] : [],
