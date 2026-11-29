@@ -916,7 +916,14 @@ class _DetailProdukScreenState extends State<DetailProdukScreen> {
         productData['name']?.toString() ?? 'Kemeja Batik Parang Classic';
     final category = productData['category']?.toString() ?? 'Baju Batik Pria';
     final rating = productData['rating']?.toString() ?? '4.8';
-    final sold = productData['sold']?.toString() ?? '124';
+    final rawSold = productData['terjual'] ?? productData['sold'] ?? 0;
+    final soldCount = (rawSold is num)
+        ? rawSold.toInt()
+        : int.tryParse(rawSold.toString()) ?? 0;
+    final reviewsList = productData['reviews'];
+    final reviewsCount = (reviewsList is List && reviewsList.isNotEmpty)
+        ? reviewsList.length
+        : (int.tryParse(productData['reviewsCount']?.toString() ?? '') ?? 0);
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -966,7 +973,7 @@ class _DetailProdukScreenState extends State<DetailProdukScreen> {
         SizedBox(height: r.spacingSm),
         Wrap(
           crossAxisAlignment: WrapCrossAlignment.center,
-          spacing: 6,
+          spacing: 8,
           runSpacing: 4,
           children: [
             Row(
@@ -988,20 +995,47 @@ class _DetailProdukScreenState extends State<DetailProdukScreen> {
                 ),
               ],
             ),
+            const Text(
+              '|',
+              style: TextStyle(
+                color: AppTheme.borderLight,
+                fontWeight: FontWeight.w300,
+              ),
+            ),
             Text(
-              '($sold terjual)',
+              reviewsCount > 0
+                  ? '$reviewsCount Ulasan Pelanggan'
+                  : 'Belum ada ulasan',
               style: GoogleFonts.plusJakartaSans(
                 fontSize: r.fontSm,
                 color: AppTheme.textSubtle,
+                fontWeight: FontWeight.w500,
               ),
             ),
-            const Text('•', style: TextStyle(color: AppTheme.textSubtle)),
-            Text(
-              '${productData['sold'] ?? 0} Ulasan',
-              style: GoogleFonts.plusJakartaSans(
-                fontSize: r.fontSm,
-                color: AppTheme.terracotta,
-                fontWeight: FontWeight.w600,
+            const Text(
+              '|',
+              style: TextStyle(
+                color: AppTheme.borderLight,
+                fontWeight: FontWeight.w300,
+              ),
+            ),
+            RichText(
+              text: TextSpan(
+                style: GoogleFonts.plusJakartaSans(
+                  fontSize: r.fontSm,
+                  color: AppTheme.textSubtle,
+                ),
+                children: [
+                  TextSpan(
+                    text: '$soldCount',
+                    style: GoogleFonts.plusJakartaSans(
+                      fontSize: r.fontSm,
+                      fontWeight: FontWeight.w700,
+                      color: AppTheme.textMain,
+                    ),
+                  ),
+                  const TextSpan(text: ' Terjual'),
+                ],
               ),
             ),
           ],
@@ -1116,12 +1150,14 @@ class _DetailProdukScreenState extends State<DetailProdukScreen> {
               children: [
                 const Icon(Icons.texture_rounded, size: 18, color: AppTheme.primaryBlack),
                 const SizedBox(width: 8),
-                Text(
-                  'Lembaran Kain Batik (2,4 m × 1,15 m)',
-                  style: GoogleFonts.plusJakartaSans(
-                    fontSize: r.fontSm,
-                    fontWeight: FontWeight.w700,
-                    color: AppTheme.textMain,
+                Flexible(
+                  child: Text(
+                    'Lembaran Kain Batik (2,4 m × 1,15 m)',
+                    style: GoogleFonts.plusJakartaSans(
+                      fontSize: r.fontSm,
+                      fontWeight: FontWeight.w700,
+                      color: AppTheme.textMain,
+                    ),
                   ),
                 ),
               ],
@@ -1161,25 +1197,26 @@ class _DetailProdukScreenState extends State<DetailProdukScreen> {
               spacing: 8,
               runSpacing: 4,
               children: [
-                Text.rich(
-                  TextSpan(
-                    text: 'Pilih Ukuran',
-                    style: GoogleFonts.outfit(
-                      fontSize: r.fontMd,
-                      fontWeight: FontWeight.w700,
-                      color: AppTheme.textMain,
-                    ),
-                    children: [
-                      TextSpan(
-                        text: ' *',
-                        style: GoogleFonts.outfit(
-                          fontSize: r.fontMd,
-                          fontWeight: FontWeight.w700,
-                          color: AppTheme.errorRed,
-                        ),
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      'Pilih Ukuran',
+                      style: GoogleFonts.outfit(
+                        fontSize: r.fontMd,
+                        fontWeight: FontWeight.w700,
+                        color: AppTheme.textMain,
                       ),
-                    ],
-                  ),
+                    ),
+                    Text(
+                      ' *',
+                      style: GoogleFonts.outfit(
+                        fontSize: r.fontMd,
+                        fontWeight: FontWeight.w700,
+                        color: AppTheme.errorRed,
+                      ),
+                    ),
+                  ],
                 ),
                 GestureDetector(
                   onTap: () => _showSizeGuide(context, r),
@@ -1657,7 +1694,7 @@ class _DetailProdukScreenState extends State<DetailProdukScreen> {
           children: [
             Flexible(
               child: Text(
-                'Ulasan Pelanggan (${reviews.isNotEmpty ? reviews.length : (productData['sold'] ?? 0)})',
+                'Ulasan Pelanggan (${reviews.isNotEmpty ? reviews.length : (productData['reviewsCount'] ?? 0)})',
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: GoogleFonts.outfit(
@@ -1930,13 +1967,27 @@ class _DetailProdukScreenState extends State<DetailProdukScreen> {
                               ),
                             ),
                             const SizedBox(height: 2),
-                            Text(
-                              price,
-                              style: GoogleFonts.plusJakartaSans(
-                                fontSize: 11,
-                                fontWeight: FontWeight.w700,
-                                color: AppTheme.terracotta,
-                              ),
+                            Row(
+                              children: [
+                                Expanded(
+                                  child: Text(
+                                    price,
+                                    style: GoogleFonts.plusJakartaSans(
+                                      fontSize: 11,
+                                      fontWeight: FontWeight.w700,
+                                      color: AppTheme.terracotta,
+                                    ),
+                                  ),
+                                ),
+                                if (item['sold'] != null)
+                                  Text(
+                                    '${item['sold']} terjual',
+                                    style: GoogleFonts.plusJakartaSans(
+                                      fontSize: 9,
+                                      color: AppTheme.textSubtle,
+                                    ),
+                                  ),
+                              ],
                             ),
                           ],
                         ),

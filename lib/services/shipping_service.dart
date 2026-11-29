@@ -85,8 +85,8 @@ class ShippingService {
       '/shipping/costs',
       auth: false,
       body: {
-        if (addressId != null) 'address_id': addressId,
-        if (cityId != null) 'city_id': cityId,
+        'address_id': ?addressId,
+        'city_id': ?cityId,
         if (city != null && city.trim().isNotEmpty) 'city': city.trim(),
         'weight': weightGrams,
         'couriers': couriers,

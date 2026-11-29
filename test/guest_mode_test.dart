@@ -101,7 +101,7 @@ void main() {
         '/detail-produk',
         extra: <String, dynamic>{
           'name': 'Kemeja Batik Tes',
-          'category': 'Baju Batik',
+          'category': 'Kain Batik',
           'price': 'Rp 100.000',
           'rawPrice': 100000,
           'rating': '4.8',

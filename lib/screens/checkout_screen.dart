@@ -6,7 +6,6 @@ import '../data/profile_store.dart';
 import '../services/api_client.dart';
 import '../services/api_config.dart';
 import '../services/order_service.dart';
-import '../services/profile_service.dart';
 import '../services/shipping_service.dart';
 import '../theme/app_theme.dart';
 import '../utils/responsive.dart';
@@ -83,6 +82,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
     super.initState();
     _initItems();
     ProfileStore.instance.addListener(_onProfileChanged);
+    ProfileStore.instance.syncAddressesFromServer();
     _fetchShippingCosts();
   }
 
@@ -97,24 +97,13 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
   Future<void> _fetchShippingCosts() async {
     final addr = _currentAddress;
     if (addr == null) {
-      if (mounted) {
-        setState(() {
-          _liveServices = [];
-          _servicesError = null;
-          _loadingServices = false;
-        });
-      }
       return;
     }
 
     if (_isFetchingShipping) return;
     _isFetchingShipping = true;
     try {
-      int? numericId = int.tryParse(addr.id);
-      if (numericId == null) {
-        await ProfileStore.instance.syncAddressesFromServer();
-        numericId = int.tryParse(_currentAddress?.id ?? '');
-      }
+      final numericId = int.tryParse(addr.id);
 
       setState(() {
         _loadingServices = true;

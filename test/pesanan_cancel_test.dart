@@ -79,7 +79,7 @@ void main() {
               id: 1,
               code: 'ORD-1',
               status: 'Diproses',
-              statusIndex: 2,
+              statusIndex: 3,
               cancelRequested: true,
             ),
           }),
@@ -95,7 +95,7 @@ void main() {
                 id: 1,
                 code: 'ORD-1',
                 status: 'Diproses',
-                statusIndex: 2,
+                statusIndex: 3,
                 cancelRequested: cancelRequested,
               ),
               rawOrder(

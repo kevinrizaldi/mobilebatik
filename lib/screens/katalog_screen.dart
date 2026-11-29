@@ -643,7 +643,7 @@ class _KatalogProductCard extends StatelessWidget {
                               SizedBox(width: r.spacingXs),
                               Flexible(
                                 child: Text(
-                                  '|$sold terjual',
+                                  '| $sold terjual',
                                   style: GoogleFonts.plusJakartaSans(
                                     fontSize: r.fontXs,
                                     color: AppTheme.textSubtle,
