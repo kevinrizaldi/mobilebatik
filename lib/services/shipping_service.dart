@@ -78,16 +78,22 @@ class ShippingService {
     int? addressId,
     int? cityId,
     String? city,
+    String? province,
+    int? provinceId,
     required int weightGrams,
     String couriers = 'jne,sicepat,jnt,pos,tiki',
   }) async {
     final res = await ApiClient.instance.post(
       '/shipping/costs',
-      auth: false,
+      auth: true,
       body: {
         'address_id': ?addressId,
         'city_id': ?cityId,
         if (city != null && city.trim().isNotEmpty) 'city': city.trim(),
+        if (city != null && city.trim().isNotEmpty) 'city_name': city.trim(),
+        if (province != null && province.trim().isNotEmpty) 'province': province.trim(),
+        if (province != null && province.trim().isNotEmpty) 'province_name': province.trim(),
+        'province_id': ?provinceId,
         'weight': weightGrams,
         'couriers': couriers,
       },
