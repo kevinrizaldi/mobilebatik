@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
@@ -82,7 +83,15 @@ class _EditProfilScreenState extends State<EditProfilScreen> {
               'Nomor Telepon',
               _phoneController,
               keyboardType: TextInputType.phone,
-              validator: (value) => _required(value, 'Nomor telepon'),
+              validator: (value) {
+                final req = _required(value, 'Nomor telepon');
+                if (req != null) return req;
+                final trimmed = value!.trim();
+                if (!RegExp(r'^(\+62|62|08)[0-9]{8,13}$').hasMatch(trimmed)) {
+                  return 'Nomor telepon harus diawali 08 atau +62 (10-15 digit)';
+                }
+                return null;
+              },
             ),
             Text('Tanggal Lahir', style: _fieldLabelStyle()),
             const SizedBox(height: 6),
@@ -1628,10 +1637,22 @@ class _AddressEditorState extends State<_AddressEditor> {
             TextFormField(
               controller: _phone,
               keyboardType: TextInputType.phone,
-              validator: (v) => _required(v, 'Nomor telepon'),
+              inputFormatters: [
+                FilteringTextInputFormatter.allow(RegExp(r'[0-9+]')),
+                LengthLimitingTextInputFormatter(16),
+              ],
+              validator: (v) {
+                final req = _required(v, 'Nomor telepon');
+                if (req != null) return req;
+                final trimmed = v!.trim();
+                if (!RegExp(r'^(\+62|62|08)[0-9]{8,13}$').hasMatch(trimmed)) {
+                  return 'Nomor telepon harus diawali 08 atau +62 (10-15 digit)';
+                }
+                return null;
+              },
               style: GoogleFonts.plusJakartaSans(fontSize: 13),
               decoration: _inputDecoration(
-                hint: 'Nomor Telepon (08xxxxxxxxxx)',
+                hint: 'Nomor Telepon (08xxxxxxxxxx atau +62xxxxxxxxxx)',
               ),
             ),
             const SizedBox(height: 14),
