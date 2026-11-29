@@ -909,12 +909,16 @@ class _ProductCard extends StatelessWidget {
                       crossAxisAlignment: CrossAxisAlignment.baseline,
                       textBaseline: TextBaseline.alphabetic,
                       children: [
-                        Text(
-                          price,
-                          style: GoogleFonts.outfit(
-                            fontSize: r.fontLg - 1,
-                            fontWeight: FontWeight.w700,
-                            color: AppTheme.primaryDark,
+                        Flexible(
+                          child: Text(
+                            price,
+                            style: GoogleFonts.outfit(
+                              fontSize: r.fontLg - 1,
+                              fontWeight: FontWeight.w700,
+                              color: AppTheme.primaryDark,
+                            ),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
                           ),
                         ),
                         if (originalPrice != null) ...[

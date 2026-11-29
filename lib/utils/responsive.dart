@@ -62,9 +62,10 @@ class Responsive {
     final pad = pagePaddingH * 2;
     final spacing = spacingMd * (cols - 1);
     final cardWidth = (screenWidth - pad - spacing) / cols;
-    final infoHeight = val(xs: 84.0, sm: 88.0, md: 92.0, lg: 96.0);
+    // Tinggi area info yang pas untuk 2 baris nama produk + harga + rating/terjual + keranjang
+    final infoHeight = val(xs: 100.0, sm: 104.0, md: 108.0, lg: 114.0, xl: 120.0);
     final ratio = cardWidth / (cardWidth + infoHeight);
-    return double.parse(ratio.clamp(0.64, 0.78).toStringAsFixed(2));
+    return double.parse(ratio.clamp(0.58, 0.74).toStringAsFixed(2));
   }
 
   double get formMaxWidth => val(sm: 420.0, md: 480.0, lg: 520.0, xl: 560.0);
