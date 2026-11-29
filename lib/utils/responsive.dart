@@ -58,10 +58,13 @@ class Responsive {
   }
 
   double get productGridAspectRatio {
-    if (isLandscape && isMobile) return 0.70;
-    if (isMedium) return 0.66;
-    if (isLarge) return 0.65;
-    return 0.62;
+    final cols = productGridColumns;
+    final pad = pagePaddingH * 2;
+    final spacing = spacingMd * (cols - 1);
+    final cardWidth = (screenWidth - pad - spacing) / cols;
+    final infoHeight = val(xs: 84.0, sm: 88.0, md: 92.0, lg: 96.0);
+    final ratio = cardWidth / (cardWidth + infoHeight);
+    return double.parse(ratio.clamp(0.64, 0.78).toStringAsFixed(2));
   }
 
   double get formMaxWidth => val(sm: 420.0, md: 480.0, lg: 520.0, xl: 560.0);

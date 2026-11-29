@@ -112,11 +112,14 @@ class _HomeScreenState extends State<HomeScreen> {
                           color: AppTheme.textSubtle,
                         ),
                         const SizedBox(width: 10),
-                        Text(
-                          'Cari produk batik...',
-                          style: GoogleFonts.plusJakartaSans(
-                            fontSize: r.fontMd,
-                            color: AppTheme.textSubtle,
+                        Expanded(
+                          child: Text(
+                            'Cari produk batik...',
+                            style: GoogleFonts.plusJakartaSans(
+                              fontSize: r.fontMd,
+                              color: AppTheme.textSubtle,
+                            ),
+                            overflow: TextOverflow.ellipsis,
                           ),
                         ),
                       ],
@@ -150,14 +153,18 @@ class _HomeScreenState extends State<HomeScreen> {
                       child: Row(
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
-                          Text(
-                            'Jelajahi Koleksi',
-                            style: GoogleFonts.outfit(
-                              fontSize: r.fontLg,
-                              fontWeight: FontWeight.w700,
-                              color: AppTheme.textMain,
+                          Flexible(
+                            child: Text(
+                              'Jelajahi Koleksi',
+                              style: GoogleFonts.outfit(
+                                fontSize: r.fontLg,
+                                fontWeight: FontWeight.w700,
+                                color: AppTheme.textMain,
+                              ),
+                              overflow: TextOverflow.ellipsis,
                             ),
                           ),
+                          const SizedBox(width: 8),
                           GestureDetector(
                             onTap: () => context.go('/katalog'),
                             child: Text(
@@ -232,14 +239,18 @@ class _HomeScreenState extends State<HomeScreen> {
                 child: Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    Text(
-                      'Produk Utama',
-                      style: GoogleFonts.outfit(
-                        fontSize: r.fontLg,
-                        fontWeight: FontWeight.w700,
-                        color: AppTheme.textMain,
+                    Flexible(
+                      child: Text(
+                        'Produk Utama',
+                        style: GoogleFonts.outfit(
+                          fontSize: r.fontLg,
+                          fontWeight: FontWeight.w700,
+                          color: AppTheme.textMain,
+                        ),
+                        overflow: TextOverflow.ellipsis,
                       ),
                     ),
+                    const SizedBox(width: 8),
                     GestureDetector(
                       onTap: () => context.go('/katalog'),
                       child: Text(
@@ -878,17 +889,17 @@ class _ProductCard extends StatelessWidget {
             // Product info
             Expanded(
               child: Padding(
-                padding: EdgeInsets.all(r.spacingSm),
+                padding: EdgeInsets.fromLTRB(r.spacingSm, 8, r.spacingSm, 8),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
                       name,
                       style: GoogleFonts.plusJakartaSans(
-                        fontSize: r.fontSm + 1,
+                        fontSize: r.fontSm,
                         fontWeight: FontWeight.w600,
                         color: AppTheme.textMain,
-                        height: 1.25,
+                        height: 1.2,
                       ),
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
@@ -958,15 +969,15 @@ class _ProductCard extends StatelessWidget {
                           ),
                         ),
                         Container(
-                          width: 28,
-                          height: 28,
+                          width: 26,
+                          height: 26,
                           decoration: BoxDecoration(
                             color: AppTheme.primaryDark,
-                            borderRadius: BorderRadius.circular(8),
+                            borderRadius: BorderRadius.circular(6),
                           ),
                           child: Icon(
                             Icons.add_shopping_cart_rounded,
-                            size: r.iconSm - 4,
+                            size: 14,
                             color: Colors.white,
                           ),
                         ),
