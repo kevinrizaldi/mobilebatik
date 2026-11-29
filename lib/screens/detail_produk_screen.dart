@@ -1131,7 +1131,21 @@ class _DetailProdukScreenState extends State<DetailProdukScreen> {
               child: Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 4),
                 child: InkWell(
-                  onTap: () => setState(() => _selectedSize = size),
+                  onTap: () {
+                    setState(() {
+                      _selectedSize = size;
+                      final sizeStock = productData['sizeStock'];
+                      final maxStock = sizeStock is Map
+                          ? (sizeStock[size] ?? productData['stock'] ?? 0)
+                          : (productData['stock'] ?? 0);
+                      final maxInt = maxStock is int ? maxStock : int.tryParse('$maxStock') ?? 0;
+                      if (maxInt > 0 && _quantity > maxInt) {
+                        _quantity = maxInt;
+                      } else if (maxInt <= 0) {
+                        _quantity = 1;
+                      }
+                    });
+                  },
                   borderRadius: BorderRadius.circular(8),
                   child: AnimatedContainer(
                     duration: const Duration(milliseconds: 200),
@@ -1267,8 +1281,27 @@ class _DetailProdukScreenState extends State<DetailProdukScreen> {
                 final canAdd = maxInt <= 0 ? false : _quantity < maxInt;
                 return IconButton(
                   icon: const Icon(Icons.add, size: 16),
-                  color: canAdd ? AppTheme.textMain : AppTheme.textSubtle,
-                  onPressed: canAdd ? () => setState(() => _quantity++) : null,
+                  color: canAdd ? AppTheme.textMain : AppTheme.textSubtle.withValues(alpha: 0.35),
+                  onPressed: () {
+                    if (canAdd) {
+                      setState(() => _quantity++);
+                    } else {
+                      ScaffoldMessenger.of(context).hideCurrentSnackBar();
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(
+                          content: Text(
+                            maxInt <= 0
+                                ? 'Stok produk ini sedang habis.'
+                                : 'Maksimal pembelian $maxInt pcs sesuai sisa stok.',
+                            style: GoogleFonts.plusJakartaSans(color: Colors.white),
+                          ),
+                          backgroundColor: AppTheme.errorRed,
+                          behavior: SnackBarBehavior.floating,
+                          duration: const Duration(seconds: 2),
+                        ),
+                      );
+                    }
+                  },
                 );
               }),
             ],

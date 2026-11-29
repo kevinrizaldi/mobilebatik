@@ -357,6 +357,7 @@ class _KeranjangScreenState extends State<KeranjangScreen> {
   }
 
   Widget _buildQuantityControl(CartItem item, CartStore store) {
+    final canIncrease = item.quantity < item.maxStock;
     return Container(
       height: 30,
       decoration: BoxDecoration(
@@ -369,6 +370,7 @@ class _KeranjangScreenState extends State<KeranjangScreen> {
           _quantityButton(
             icon: Icons.remove_rounded,
             label: 'Kurangi jumlah',
+            isEnabled: item.quantity > 1,
             onPressed: () => store.changeQuantity(item.id, -1),
           ),
           SizedBox(
@@ -386,7 +388,16 @@ class _KeranjangScreenState extends State<KeranjangScreen> {
           _quantityButton(
             icon: Icons.add_rounded,
             label: 'Tambah jumlah',
-            onPressed: () => store.changeQuantity(item.id, 1),
+            isEnabled: canIncrease,
+            onPressed: () {
+              if (canIncrease) {
+                store.changeQuantity(item.id, 1);
+              } else {
+                _showCartError(
+                  'Stok maksimal tercapai (${item.maxStock} pcs)',
+                );
+              }
+            },
           ),
         ],
       ),
@@ -397,6 +408,7 @@ class _KeranjangScreenState extends State<KeranjangScreen> {
     required IconData icon,
     required String label,
     required VoidCallback onPressed,
+    bool isEnabled = true,
   }) {
     return SizedBox(
       width: 28,
@@ -405,7 +417,11 @@ class _KeranjangScreenState extends State<KeranjangScreen> {
         tooltip: label,
         padding: EdgeInsets.zero,
         onPressed: onPressed,
-        icon: Icon(icon, size: 15, color: AppTheme.textMain),
+        icon: Icon(
+          icon,
+          size: 15,
+          color: isEnabled ? AppTheme.textMain : AppTheme.textSubtle.withValues(alpha: 0.4),
+        ),
       ),
     );
   }

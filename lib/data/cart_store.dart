@@ -12,6 +12,7 @@ class CartItem {
   final int unitPrice;
   int quantity;
   bool isSelected;
+  int maxStock;
 
   CartItem({
     required this.id,
@@ -23,6 +24,7 @@ class CartItem {
     required this.unitPrice,
     this.quantity = 1,
     this.isSelected = false,
+    this.maxStock = 99,
   });
 }
 
@@ -99,6 +101,11 @@ class CartStore extends ChangeNotifier {
                 ? rawPrice.round()
                 : int.tryParse(rawPrice?.toString() ?? '0') ?? 0;
 
+            final rawStock = raw['stock'] ?? raw['available_stock'];
+            final stock = rawStock is num
+                ? rawStock.toInt()
+                : int.tryParse(rawStock?.toString() ?? '99') ?? 99;
+
             return CartItem(
               id: raw['id'].toString(),
               cartItemId: raw['id'] is int
@@ -115,6 +122,7 @@ class CartStore extends ChangeNotifier {
                   ? raw['quantity'] as int
                   : int.tryParse('${raw['quantity']}') ?? 1,
               isSelected: raw['selected'] == true,
+              maxStock: stock > 0 ? stock : 1,
             );
           }),
         );
@@ -148,8 +156,9 @@ class CartStore extends ChangeNotifier {
     final localId = '${productId ?? name}_$size';
     final existingIndex = items.indexWhere((item) => item.id == localId);
     if (existingIndex >= 0) {
+      final max = items[existingIndex].maxStock;
       items[existingIndex].quantity = (items[existingIndex].quantity + quantity)
-          .clamp(1, 99);
+          .clamp(1, max > 0 ? max : 99);
     } else {
       items.insert(
         0,
@@ -199,14 +208,32 @@ class CartStore extends ChangeNotifier {
 
   void changeQuantity(String id, int delta) {
     final item = items.firstWhere((item) => item.id == id);
-    item.quantity = (item.quantity + delta).clamp(1, 99);
+    if (delta > 0 && item.quantity >= item.maxStock) {
+      _reportError(
+        ApiException(
+          'Jumlah tidak bisa melebihi stok yang tersedia (${item.maxStock} pcs).',
+        ),
+      );
+      return;
+    }
+    final nextQty = (item.quantity + delta).clamp(1, item.maxStock);
+    if (nextQty == item.quantity && delta != 0) return;
+    item.quantity = nextQty;
     notifyListeners();
     if (item.cartItemId != null) {
       CartService.instance
           .updateItem(item.cartItemId!, quantity: item.quantity)
+          .then((res) {
+            // Jika server memberikan data terbaru (misal stok terkini)
+            final updatedItem = res['data'];
+            if (updatedItem is Map<String, dynamic>) {
+              final s = updatedItem['stock'] ?? updatedItem['available_stock'];
+              if (s is num) item.maxStock = s.toInt();
+            }
+          })
           .catchError((Object e) {
             _reportError(e);
-            return <String, dynamic>{};
+            syncFromServer();
           });
     }
   }
