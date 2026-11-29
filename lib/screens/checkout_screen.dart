@@ -8,6 +8,7 @@ import '../services/api_config.dart';
 import '../services/order_service.dart';
 import '../services/shipping_service.dart';
 import '../theme/app_theme.dart';
+import '../widgets/app_snack_bar.dart';
 import '../utils/responsive.dart';
 import '../widgets/notification_button.dart';
 
@@ -24,50 +25,15 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
   final TextEditingController _notesController = TextEditingController();
 
   int _selectedCourierIndex = 0;
-  int _selectedPaymentIndex = 0;
 
-  final List<Map<String, dynamic>> _paymentMethods = [
-    {
-      'id': 'manual_bca',
-      'title': 'Transfer Bank Manual',
-      'badge': 'BCA Menunggu',
-      'subtitle': 'BCA Rekening Resmi',
-      'description':
-          'Transfer langsung ke rekening bank kami. Pembayaran diverifikasi otomatis oleh Midtrans.',
-      'icon': Icons.account_balance_outlined,
-      'isManual': true,
-    },
-    {
-      'id': 'va_otomatis',
-      'title': 'Virtual Account Otomatis',
-      'badge': 'Otomatis',
-      'subtitle': 'BCA, Mandiri, BRI, BNI',
-      'description':
-          'Verifikasi otomatis 24 jam oleh Midtrans — tanpa perlu mengunggah apa pun.',
-      'icon': Icons.account_balance_wallet_outlined,
-      'isManual': false,
-    },
-    {
-      'id': 'qris_instant',
-      'title': 'QRIS Instant',
-      'badge': 'Realtime',
-      'subtitle': 'GoPay, OVO, DANA, ShopeePay',
-      'description':
-          'Pindai kode QRIS menggunakan aplikasi e-wallet atau mobile banking apa saja.',
-      'icon': Icons.qr_code_2_rounded,
-      'isManual': false,
-    },
-    {
-      'id': 'cc_debit',
-      'title': 'Kartu Kredit / Debit Online',
-      'badge': 'Instan',
-      'subtitle': 'Visa, Mastercard, JCB',
-      'description':
-          'Pembayaran aman dengan enkripsi 3D Secure dan verifikasi OTP bank.',
-      'icon': Icons.credit_card_rounded,
-      'isManual': false,
-    },
-  ];
+  static const Map<String, dynamic> _defaultPaymentMethod = {
+    'id': 'midtrans',
+    'title': 'Midtrans Gateway',
+    'displayTitle': 'Midtrans Payment Gateway',
+    'badge': 'Otomatis',
+    'description':
+        'Virtual Account, QRIS, E-Wallet, dan Kartu Kredit/Debit. Metode pembayaran dipilih pada jendela Midtrans setelah checkout — terverifikasi instan tanpa unggah bukti transfer.',
+  };
 
   late List<Map<String, dynamic>> _checkoutItems;
   bool _isSubmitting = false;
@@ -76,6 +42,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
   bool _loadingServices = false;
   String? _servicesError;
   bool _isFetchingShipping = false;
+  ScaffoldMessengerState? _messenger;
 
   @override
   void initState() {
@@ -84,6 +51,22 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
     ProfileStore.instance.addListener(_onProfileChanged);
     ProfileStore.instance.syncAddressesFromServer();
     _fetchShippingCosts();
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _messenger = ScaffoldMessenger.maybeOf(context);
+  }
+
+  void _showErrorSnackBar(String message, {SnackBarAction? action}) {
+    if (!mounted) return;
+    AppSnackBar.show(
+      context,
+      message,
+      type: AppSnackType.error,
+      action: action,
+    );
   }
 
   void _onProfileChanged() {
@@ -147,6 +130,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
 
   @override
   void dispose() {
+    _messenger?.clearSnackBars();
     ProfileStore.instance.removeListener(_onProfileChanged);
     _notesController.dispose();
     super.dispose();
@@ -220,19 +204,13 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
     if (_isSubmitting) return;
 
     if (!_hasItems) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: const Text(
-            'Keranjang kosong. Tambahkan produk terlebih dahulu.',
-          ),
-          backgroundColor: AppTheme.errorRed,
-        ),
+      _showErrorSnackBar(
+        'Keranjang kosong. Tambahkan produk terlebih dahulu.',
       );
       return;
     }
 
     final selectedCourier = _selectedCourier;
-    final selectedPayment = _paymentMethods[_selectedPaymentIndex];
     final primaryAddress = _currentAddress;
 
     final token = await ApiClient.instance.getToken();
@@ -253,17 +231,12 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
 
     if (token == null || token.isEmpty) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: const Text(
-            'Silakan login terlebih dahulu untuk melanjutkan checkout.',
-          ),
-          backgroundColor: AppTheme.errorRed,
-          action: SnackBarAction(
-            label: 'Login',
-            textColor: Colors.white,
-            onPressed: () => context.go('/login'),
-          ),
+      _showErrorSnackBar(
+        'Silakan login terlebih dahulu untuk melanjutkan checkout.',
+        action: SnackBarAction(
+          label: 'Login',
+          textColor: Colors.white,
+          onPressed: () => context.go('/login'),
         ),
       );
       return;
@@ -271,17 +244,12 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
 
     if (primaryAddress == null) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: const Text(
-            'Silakan tambahkan alamat pengiriman terlebih dahulu.',
-          ),
-          backgroundColor: AppTheme.errorRed,
-          action: SnackBarAction(
-            label: 'Tambah',
-            textColor: Colors.white,
-            onPressed: () => context.push('/profil/daftar-alamat'),
-          ),
+      _showErrorSnackBar(
+        'Silakan tambahkan alamat pengiriman terlebih dahulu.',
+        action: SnackBarAction(
+          label: 'Tambah',
+          textColor: Colors.white,
+          onPressed: () => context.push('/profil/daftar-alamat'),
         ),
       );
       return;
@@ -289,13 +257,8 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
 
     if (_displayCouriers.isEmpty) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: const Text(
-            'Kurir pengiriman belum dipilih atau belum tersedia. Silakan pilih kurir terlebih dahulu.',
-          ),
-          backgroundColor: AppTheme.errorRed,
-        ),
+      _showErrorSnackBar(
+        'Kurir pengiriman belum dipilih atau belum tersedia. Silakan pilih kurir terlebih dahulu.',
       );
       return;
     }
@@ -308,7 +271,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
         address: primaryAddress.address,
         shippingOption: selectedCourier['name'].toString(),
         shippingCost: (_shippingFee).toDouble(),
-        paymentMethod: selectedPayment['title'].toString(),
+        paymentMethod: _defaultPaymentMethod['title'].toString(),
         notes: _notesController.text.trim(),
         cartItemIds: cartItemIds.isNotEmpty ? cartItemIds : null,
         directItems: directItems.isNotEmpty ? directItems : null,
@@ -355,7 +318,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
         'discount': serverDiscount,
         'uniqueCode': 0,
         'courier': selectedCourier,
-        'paymentMethod': selectedPayment,
+        'paymentMethod': _defaultPaymentMethod,
         'address': {
           'recipient': primaryAddress.recipient,
           'phone': primaryAddress.phone,
@@ -371,9 +334,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
     } on ApiException catch (e) {
       if (!mounted) return;
       setState(() => _isSubmitting = false);
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(e.message), backgroundColor: AppTheme.errorRed),
-      );
+      _showErrorSnackBar(e.message);
     }
   }
 
@@ -1220,6 +1181,8 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
 
   // --- 4. METODE PEMBAYARAN ---
   Widget _buildPaymentMethodSection(Responsive r) {
+    const channels = ['BCA', 'MANDIRI', 'BNI', 'QRIS', 'VISA'];
+
     return Container(
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
@@ -1249,125 +1212,111 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
             ],
           ),
           const SizedBox(height: 10),
-          Column(
-            children: [
-              for (int index = 0; index < _paymentMethods.length; index++) ...[
-                if (index > 0) const SizedBox(height: 8),
-                Builder(
-                  builder: (context) {
-                    final method = _paymentMethods[index];
-                    final isSelected = index == _selectedPaymentIndex;
-                    return GestureDetector(
-                      onTap: () =>
-                          setState(() => _selectedPaymentIndex = index),
-                      child: Container(
-                        padding: const EdgeInsets.all(10),
-                        decoration: BoxDecoration(
-                          color: isSelected
-                              ? AppTheme.inputBg
-                              : AppTheme.bgWarm.withValues(alpha: 0.6),
-                          borderRadius: BorderRadius.circular(8),
-                          border: Border.all(
-                            color: isSelected
-                                ? AppTheme.terracotta
-                                : AppTheme.borderLight,
-                            width: isSelected ? 1.2 : 0.8,
-                          ),
-                        ),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Row(
-                              children: [
-                                _RadioDot(
-                                  selected: isSelected,
-                                  activeColor: AppTheme.terracotta,
-                                ),
-                                const SizedBox(width: 6),
-                                Icon(
-                                  method['icon'] as IconData,
-                                  size: 16,
-                                  color: isSelected
-                                      ? AppTheme.terracotta
-                                      : AppTheme.primaryDark,
-                                ),
-                                const SizedBox(width: 7),
-                                Expanded(
-                                  child: Column(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.start,
-                                    children: [
-                                      Text(
-                                        method['title'] as String,
-                                        style: GoogleFonts.plusJakartaSans(
-                                          fontSize: 11,
-                                          fontWeight: FontWeight.w700,
-                                          color: AppTheme.textMain,
-                                        ),
-                                      ),
-                                      Text(
-                                        method['subtitle'] as String,
-                                        style: GoogleFonts.plusJakartaSans(
-                                          fontSize: 9,
-                                          color: AppTheme.textSubtle,
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                                Container(
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 6,
-                                    vertical: 2,
-                                  ),
-                                  decoration: BoxDecoration(
-                                    color: isSelected
-                                        ? AppTheme.terracottaLight
-                                        : AppTheme.borderLight.withValues(
-                                            alpha: 0.5,
-                                          ),
-                                    borderRadius: BorderRadius.circular(4),
-                                  ),
-                                  child: Text(
-                                    method['badge'] as String,
-                                    style: GoogleFonts.plusJakartaSans(
-                                      fontSize: 8,
-                                      fontWeight: FontWeight.w700,
-                                      color: isSelected
-                                          ? AppTheme.terracotta
-                                          : AppTheme.textMuted,
-                                    ),
-                                  ),
-                                ),
-                              ],
+          Container(
+            padding: const EdgeInsets.all(10),
+            decoration: BoxDecoration(
+              color: AppTheme.inputBg,
+              borderRadius: BorderRadius.circular(8),
+              border: Border.all(color: AppTheme.terracotta, width: 1.2),
+            ),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Container(
+                  width: 32,
+                  height: 32,
+                  decoration: BoxDecoration(
+                    color: AppTheme.primaryDark,
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  child: const Icon(
+                    Icons.credit_card_rounded,
+                    size: 16,
+                    color: Colors.white,
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Wrap(
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        spacing: 6,
+                        runSpacing: 4,
+                        children: [
+                          Text(
+                            _defaultPaymentMethod['displayTitle'] as String,
+                            style: GoogleFonts.plusJakartaSans(
+                              fontSize: 11,
+                              fontWeight: FontWeight.w700,
+                              color: AppTheme.textMain,
                             ),
-                            if (isSelected &&
-                                (method['description'] as String)
-                                    .isNotEmpty) ...[
-                              const SizedBox(height: 6),
-                              Padding(
-                                padding: const EdgeInsets.only(
-                                  left: 36,
-                                  right: 4,
-                                ),
-                                child: Text(
-                                  method['description'] as String,
-                                  style: GoogleFonts.plusJakartaSans(
-                                    fontSize: 9,
-                                    color: AppTheme.textMuted,
-                                    height: 1.35,
-                                  ),
-                                ),
+                          ),
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 6,
+                              vertical: 2,
+                            ),
+                            decoration: BoxDecoration(
+                              color: AppTheme.primaryDark,
+                              borderRadius: BorderRadius.circular(999),
+                            ),
+                            child: Text(
+                              _defaultPaymentMethod['badge'] as String,
+                              style: GoogleFonts.plusJakartaSans(
+                                fontSize: 8,
+                                fontWeight: FontWeight.w700,
+                                color: Colors.white,
                               ),
-                            ],
-                          ],
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        _defaultPaymentMethod['description'] as String,
+                        style: GoogleFonts.plusJakartaSans(
+                          fontSize: 9.5,
+                          color: AppTheme.textMuted,
+                          height: 1.35,
                         ),
                       ),
-                    );
-                  },
+                      const SizedBox(height: 8),
+                      Wrap(
+                        spacing: 4,
+                        runSpacing: 4,
+                        children: [
+                          for (final channel in channels)
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 6,
+                                vertical: 2,
+                              ),
+                              decoration: BoxDecoration(
+                                color: Colors.white,
+                                borderRadius: BorderRadius.circular(4),
+                                border: Border.all(
+                                  color: AppTheme.borderLight,
+                                  width: 0.8,
+                                ),
+                              ),
+                              child: Text(
+                                channel,
+                                style: GoogleFonts.plusJakartaSans(
+                                  fontSize: 8,
+                                  fontWeight: FontWeight.w800,
+                                  color: AppTheme.textMain,
+                                ),
+                              ),
+                            ),
+                        ],
+                      ),
+                    ],
+                  ),
                 ),
               ],
-            ],
+            ),
           ),
         ],
       ),
