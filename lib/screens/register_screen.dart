@@ -258,17 +258,14 @@ class _RegisterScreenState extends State<RegisterScreen> {
                             prefixIcon: Icons.phone_android_outlined,
                             keyboardType: TextInputType.phone,
                             inputFormatters: [
-                              FilteringTextInputFormatter.digitsOnly,
-                              LengthLimitingTextInputFormatter(15),
+                              FilteringTextInputFormatter.allow(RegExp(r'[0-9+]')),
+                              LengthLimitingTextInputFormatter(16),
                             ],
                             validator: (val) {
                               final trimmed = val?.trim() ?? '';
                               if (trimmed.isEmpty) return null;
-                              if (!RegExp(r'^[0-9]+$').hasMatch(trimmed)) {
-                                return 'Nomor telepon hanya boleh berupa angka';
-                              }
-                              if (trimmed.length < 10 || trimmed.length > 15) {
-                                return 'Nomor telepon harus antara 10 - 15 digit';
+                              if (!RegExp(r'^(\+62|62|08)[0-9]{8,13}$').hasMatch(trimmed)) {
+                                return 'Nomor telepon harus diawali 08 atau +62 (10-15 digit)';
                               }
                               return null;
                             },
