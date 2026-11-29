@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../services/api_client.dart';
+import '../services/notification_store.dart';
 import '../theme/app_theme.dart';
+import '../widgets/app_snack_bar.dart';
 
 class NotifikasiScreen extends StatefulWidget {
   const NotifikasiScreen({super.key});
@@ -36,6 +38,7 @@ class _NotifikasiScreenState extends State<NotifikasiScreen> {
         _unreadCount = response['unread_count'] as int? ?? 0;
         _isLoading = false;
       });
+      NotificationStore.instance.setUnreadCount(_unreadCount);
     } catch (e) {
       setState(() {
         _errorMessage = 'Gagal memuat notifikasi: $e';
@@ -53,9 +56,12 @@ class _NotifikasiScreenState extends State<NotifikasiScreen> {
           n['read'] = true;
         }
       });
+      NotificationStore.instance.setUnreadCount(0);
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Semua notifikasi ditandai dibaca')),
+        AppSnackBar.show(
+          context,
+          'Semua notifikasi ditandai dibaca',
+          type: AppSnackType.success,
         );
       }
     } catch (e) {
@@ -72,7 +78,143 @@ class _NotifikasiScreenState extends State<NotifikasiScreen> {
           if (_unreadCount > 0) _unreadCount--;
         }
       });
+      NotificationStore.instance.setUnreadCount(_unreadCount);
     } catch (_) {}
+  }
+
+  Future<bool> _confirmDeleteDialog({bool all = false}) async {
+    final result = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: AppTheme.bgCard,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+        title: Text(
+          all ? 'Hapus Semua Notifikasi?' : 'Hapus Notifikasi?',
+          style: GoogleFonts.plusJakartaSans(
+            fontSize: 15,
+            fontWeight: FontWeight.w700,
+            color: AppTheme.textMain,
+          ),
+        ),
+        content: Text(
+          all
+              ? 'Semua notifikasi akan dihapus secara permanen.'
+              : 'Notifikasi ini akan dihapus secara permanen.',
+          style: GoogleFonts.plusJakartaSans(
+            fontSize: 13,
+            color: AppTheme.textMuted,
+          ),
+        ),
+        actionsPadding: const EdgeInsets.fromLTRB(20, 0, 20, 18),
+        actions: [
+          Row(
+            children: [
+              Expanded(
+                child: OutlinedButton(
+                  onPressed: () => Navigator.of(ctx).pop(false),
+                  style: OutlinedButton.styleFrom(
+                    minimumSize: const Size(0, 44),
+                    side: const BorderSide(color: AppTheme.borderLight),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                  ),
+                  child: Text(
+                    'Batal',
+                    style: GoogleFonts.plusJakartaSans(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w600,
+                      color: AppTheme.textMuted,
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: ElevatedButton(
+                  onPressed: () => Navigator.of(ctx).pop(true),
+                  style: ElevatedButton.styleFrom(
+                    minimumSize: const Size(0, 44),
+                    backgroundColor: AppTheme.errorRed,
+                    foregroundColor: Colors.white,
+                    elevation: 0,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                  ),
+                  child: Text(
+                    'Hapus',
+                    style: GoogleFonts.plusJakartaSans(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+    return result == true;
+  }
+
+  Future<bool> _deleteNotification(String id) async {
+    if (id.isEmpty) return false;
+    try {
+      final res = await ApiClient.instance.delete('/notifications/$id');
+      if (!mounted) return true;
+      setState(() {
+        _notifications.removeWhere((n) => n['id']?.toString() == id);
+        if (res['unread_count'] is int) {
+          _unreadCount = res['unread_count'] as int;
+        }
+      });
+      NotificationStore.instance.setUnreadCount(_unreadCount);
+      AppSnackBar.show(
+        context,
+        'Notifikasi dihapus',
+        type: AppSnackType.success,
+      );
+      return true;
+    } catch (e) {
+      if (mounted) {
+        AppSnackBar.show(
+          context,
+          'Gagal menghapus notifikasi: $e',
+          type: AppSnackType.error,
+        );
+      }
+      return false;
+    }
+  }
+
+  Future<void> _deleteAllNotifications() async {
+    final confirmed = await _confirmDeleteDialog(all: true);
+    if (!confirmed) return;
+
+    try {
+      await ApiClient.instance.delete('/notifications');
+      if (!mounted) return;
+      setState(() {
+        _notifications.clear();
+        _unreadCount = 0;
+      });
+      NotificationStore.instance.setUnreadCount(0);
+      AppSnackBar.show(
+        context,
+        'Semua notifikasi dihapus',
+        type: AppSnackType.success,
+      );
+    } catch (e) {
+      if (mounted) {
+        AppSnackBar.show(
+          context,
+          'Gagal menghapus notifikasi: $e',
+          type: AppSnackType.error,
+        );
+      }
+    }
   }
 
   @override
@@ -107,6 +249,15 @@ class _NotifikasiScreenState extends State<NotifikasiScreen> {
                   color: AppTheme.terracotta,
                 ),
               ),
+            ),
+          if (_notifications.isNotEmpty)
+            IconButton(
+              tooltip: 'Hapus Semua',
+              icon: const Icon(
+                Icons.delete_sweep_outlined,
+                color: AppTheme.textMuted,
+              ),
+              onPressed: _deleteAllNotifications,
             ),
         ],
       ),
@@ -210,10 +361,47 @@ class _NotifikasiScreenState extends State<NotifikasiScreen> {
                             iconColor = AppTheme.primaryDark;
                           }
 
-                          return InkWell(
+                          final String id = item['id']?.toString() ?? '';
+
+                          return Dismissible(
+                            key: ValueKey(id.isNotEmpty ? id : 'notif_$index'),
+                            direction: DismissDirection.endToStart,
+                            background: Container(
+                              alignment: Alignment.centerRight,
+                              padding: const EdgeInsets.symmetric(horizontal: 20),
+                              decoration: BoxDecoration(
+                                color: AppTheme.errorRed,
+                                borderRadius: BorderRadius.circular(12),
+                              ),
+                              child: Row(
+                                mainAxisAlignment: MainAxisAlignment.end,
+                                children: [
+                                  const Icon(
+                                    Icons.delete_outline_rounded,
+                                    color: Colors.white,
+                                    size: 20,
+                                  ),
+                                  const SizedBox(width: 6),
+                                  Text(
+                                    'Hapus',
+                                    style: GoogleFonts.plusJakartaSans(
+                                      color: Colors.white,
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.w700,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            confirmDismiss: (_) async {
+                              final confirmed = await _confirmDeleteDialog();
+                              if (!confirmed) return false;
+                              return _deleteNotification(id);
+                            },
+                            child: InkWell(
                             borderRadius: BorderRadius.circular(12),
                             onTap: () {
-                              _markAsRead(item['id']?.toString() ?? '', index);
+                              _markAsRead(id, index);
                               Navigator.of(context).pushNamed('/pesanan');
                             },
                             child: Container(
@@ -325,6 +513,7 @@ class _NotifikasiScreenState extends State<NotifikasiScreen> {
                                 ],
                               ),
                             ),
+                          ),
                           );
                         },
                       ),

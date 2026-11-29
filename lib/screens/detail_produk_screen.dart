@@ -1461,47 +1461,6 @@ class _DetailProdukScreenState extends State<DetailProdukScreen> {
   Widget _buildActionButtonsRow(Responsive r) {
     return Row(
       children: [
-        OutlinedButton(
-          onPressed: () {
-            ScaffoldMessenger.of(context).showSnackBar(
-              SnackBar(
-                content: Text(
-                  'Membuka sesi konsultasi dengan Hamzah Batik Studio...',
-                  style: GoogleFonts.plusJakartaSans(color: Colors.white),
-                ),
-                backgroundColor: AppTheme.primaryDark,
-                behavior: SnackBarBehavior.floating,
-              ),
-            );
-          },
-          style: OutlinedButton.styleFrom(
-            minimumSize: Size.zero,
-            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-            padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
-            side: const BorderSide(color: AppTheme.borderLight),
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(10),
-            ),
-          ),
-          child: Row(
-            children: [
-              const Icon(
-                Icons.chat_bubble_outline_rounded,
-                color: AppTheme.primaryDark,
-                size: 18,
-              ),
-              const SizedBox(width: 6),
-              Text(
-                'Chat',
-                style: GoogleFonts.plusJakartaSans(
-                  fontWeight: FontWeight.w600,
-                  color: AppTheme.primaryDark,
-                ),
-              ),
-            ],
-          ),
-        ),
-        const SizedBox(width: 12),
         Expanded(
           flex: 1,
           child: OutlinedButton.icon(
@@ -2025,23 +1984,6 @@ class _DetailProdukScreenState extends State<DetailProdukScreen> {
       ),
       child: Row(
         children: [
-          IconButton(
-            onPressed: () {
-              ScaffoldMessenger.of(context).showSnackBar(
-                SnackBar(
-                  content: Text(
-                    'Menghubungkan ke layanan pelanggan Hamzah Style...',
-                    style: GoogleFonts.plusJakartaSans(color: Colors.white),
-                  ),
-                  backgroundColor: AppTheme.primaryDark,
-                ),
-              );
-            },
-            icon: const Icon(Icons.chat_outlined),
-            color: AppTheme.primaryDark,
-            tooltip: 'Chat Penjual',
-          ),
-          const SizedBox(width: 6),
           Expanded(
             flex: 1,
             child: OutlinedButton.icon(

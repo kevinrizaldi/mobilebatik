@@ -5,6 +5,7 @@ import '../data/cart_store.dart';
 import '../services/api_config.dart';
 import '../theme/app_theme.dart';
 import '../utils/responsive.dart';
+import '../widgets/app_snack_bar.dart';
 import '../widgets/batik_header_logo.dart';
 import '../widgets/bottom_nav_bar.dart';
 import '../widgets/notification_button.dart';
@@ -34,18 +35,7 @@ class _KeranjangScreenState extends State<KeranjangScreen> {
 
   void _showCartError(String message) {
     if (!mounted) return;
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(
-        SnackBar(
-          content: Text(
-            message,
-            style: GoogleFonts.plusJakartaSans(color: Colors.white),
-          ),
-          backgroundColor: AppTheme.errorRed,
-          behavior: SnackBarBehavior.floating,
-        ),
-      );
+    AppSnackBar.show(context, message, type: AppSnackType.error);
   }
 
   String _formatPrice(int price) => ApiConfig.formatRupiah(price);
@@ -197,8 +187,114 @@ class _KeranjangScreenState extends State<KeranjangScreen> {
     );
   }
 
+  Future<bool?> _confirmDeleteItem() {
+    return showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: AppTheme.bgCard,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+        title: Text(
+          'Hapus dari Keranjang?',
+          style: GoogleFonts.plusJakartaSans(
+            fontSize: 15,
+            fontWeight: FontWeight.w700,
+            color: AppTheme.textMain,
+          ),
+        ),
+        content: Text(
+          'Item ini akan dihapus dari keranjang belanja kamu.',
+          style: GoogleFonts.plusJakartaSans(
+            fontSize: 13,
+            color: AppTheme.textMuted,
+          ),
+        ),
+        actionsPadding: const EdgeInsets.fromLTRB(20, 0, 20, 18),
+        actions: [
+          Row(
+            children: [
+              Expanded(
+                child: OutlinedButton(
+                  onPressed: () => Navigator.of(ctx).pop(false),
+                  style: OutlinedButton.styleFrom(
+                    minimumSize: const Size(0, 44),
+                    side: const BorderSide(color: AppTheme.borderLight),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                  ),
+                  child: Text(
+                    'Batal',
+                    style: GoogleFonts.plusJakartaSans(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w600,
+                      color: AppTheme.textMuted,
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: ElevatedButton(
+                  onPressed: () => Navigator.of(ctx).pop(true),
+                  style: ElevatedButton.styleFrom(
+                    minimumSize: const Size(0, 44),
+                    backgroundColor: AppTheme.errorRed,
+                    foregroundColor: Colors.white,
+                    elevation: 0,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                  ),
+                  child: Text(
+                    'Hapus',
+                    style: GoogleFonts.plusJakartaSans(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
   Widget _buildCartItem(Responsive r, CartItem item, CartStore store) {
-    return Container(
+    return Dismissible(
+      key: ValueKey(item.id),
+      direction: DismissDirection.endToStart,
+      background: Container(
+        alignment: Alignment.centerRight,
+        padding: const EdgeInsets.symmetric(horizontal: 20),
+        decoration: BoxDecoration(
+          color: AppTheme.errorRed,
+          borderRadius: BorderRadius.circular(10),
+        ),
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.end,
+          children: [
+            const Icon(Icons.delete_outline_rounded, color: Colors.white, size: 20),
+            const SizedBox(width: 6),
+            Text(
+              'Hapus',
+              style: GoogleFonts.plusJakartaSans(
+                color: Colors.white,
+                fontSize: 12,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+          ],
+        ),
+      ),
+      confirmDismiss: (_) async {
+        final confirmed = await _confirmDeleteItem();
+        if (confirmed != true) return false;
+        store.removeItem(item.id);
+        return true;
+      },
+      child: Container(
       padding: const EdgeInsets.all(10),
       decoration: BoxDecoration(
         color: AppTheme.bgCard,
@@ -315,6 +411,7 @@ class _KeranjangScreenState extends State<KeranjangScreen> {
           ),
         ],
       ),
+    ),
     );
   }
 
