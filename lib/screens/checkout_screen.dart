@@ -102,6 +102,8 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
           addressId: numericId,
           cityId: addr.cityId,
           city: addr.city,
+          province: addr.province,
+          provinceId: addr.provinceId,
           weightGrams: weight,
         );
         if (!mounted) return;

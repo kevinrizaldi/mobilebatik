@@ -914,7 +914,6 @@ class _DetailProdukScreenState extends State<DetailProdukScreen> {
   Widget _buildProductHeader(Responsive r) {
     final name =
         productData['name']?.toString() ?? 'Kemeja Batik Parang Classic';
-    final category = productData['category']?.toString() ?? 'Baju Batik Pria';
     final rating = productData['rating']?.toString() ?? '4.8';
     final rawSold = productData['terjual'] ?? productData['sold'] ?? 0;
     final soldCount = (rawSold is num)
@@ -928,37 +927,20 @@ class _DetailProdukScreenState extends State<DetailProdukScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Row(
-          children: [
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-              decoration: BoxDecoration(
-                color: AppTheme.terracottaLight,
-                borderRadius: BorderRadius.circular(6),
-              ),
-              child: Text(
-                category,
-                style: GoogleFonts.plusJakartaSans(
-                  fontSize: r.fontXs,
-                  fontWeight: FontWeight.w600,
-                  color: AppTheme.terracotta,
-                ),
-              ),
+        Align(
+          alignment: Alignment.centerRight,
+          child: Text(
+            'Stok: ${productData['stock'] ?? 12} ${productData['status'] ?? 'Tersedia'}',
+            style: GoogleFonts.plusJakartaSans(
+              fontSize: r.fontXs,
+              color:
+                  (productData['stock'] is int &&
+                      (productData['stock'] as int) <= 0)
+                  ? AppTheme.errorRed
+                  : AppTheme.successGreen,
+              fontWeight: FontWeight.w600,
             ),
-            const Spacer(),
-            Text(
-              'Stok: ${productData['stock'] ?? 12} ${productData['status'] ?? 'Tersedia'}',
-              style: GoogleFonts.plusJakartaSans(
-                fontSize: r.fontXs,
-                color:
-                    (productData['stock'] is int &&
-                        (productData['stock'] as int) <= 0)
-                    ? AppTheme.errorRed
-                    : AppTheme.successGreen,
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-          ],
+          ),
         ),
         SizedBox(height: r.spacingSm),
         Text(

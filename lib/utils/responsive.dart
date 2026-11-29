@@ -58,10 +58,10 @@ class Responsive {
   }
 
   double get productGridAspectRatio {
-    if (isLandscape && isMobile) return 0.65;
-    if (isMedium) return 0.58;
-    if (isLarge) return 0.56;
-    return 0.52;
+    if (isLandscape && isMobile) return 0.70;
+    if (isMedium) return 0.66;
+    if (isLarge) return 0.65;
+    return 0.62;
   }
 
   double get formMaxWidth => val(sm: 420.0, md: 480.0, lg: 520.0, xl: 560.0);
