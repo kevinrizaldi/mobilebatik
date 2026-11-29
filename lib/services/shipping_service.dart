@@ -75,14 +75,19 @@ class ShippingService {
   }
 
   Future<List<Map<String, dynamic>>> fetchCosts({
-    required int addressId,
+    int? addressId,
+    int? cityId,
+    String? city,
     required int weightGrams,
     String couriers = 'jne,sicepat,jnt,pos,tiki',
   }) async {
     final res = await ApiClient.instance.post(
       '/shipping/costs',
+      auth: false,
       body: {
-        'address_id': addressId,
+        if (addressId != null) 'address_id': addressId,
+        if (cityId != null) 'city_id': cityId,
+        if (city != null && city.trim().isNotEmpty) 'city': city.trim(),
         'weight': weightGrams,
         'couriers': couriers,
       },

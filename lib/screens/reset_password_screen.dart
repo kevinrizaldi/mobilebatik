@@ -141,7 +141,7 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
                           ),
                           const SizedBox(height: 6),
                           Text(
-                            'Kode OTP berhasil diverifikasi ✓ Silakan buat kata sandi baru yang kuat untuk mengamankan akun Anda.',
+                            'Kode OTP berhasil diverifikasi. Silakan buat kata sandi baru yang kuat untuk mengamankan akun Anda.',
                             style: GoogleFonts.plusJakartaSans(
                               fontSize: 13,
                               color: AppTheme.textMuted,

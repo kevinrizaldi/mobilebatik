@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 import '../theme/app_theme.dart';
 
 /// Reusable Notification Button used across all screens in the app header / AppBar.
@@ -20,15 +21,7 @@ class NotificationButton extends StatelessWidget {
           color: Colors.transparent,
           child: InkWell(
             onTap: () {
-              ScaffoldMessenger.of(context)
-                ..hideCurrentSnackBar()
-                ..showSnackBar(
-                  const SnackBar(
-                    content: Text('Belum ada notifikasi baru untuk Anda.'),
-                    behavior: SnackBarBehavior.floating,
-                    duration: Duration(seconds: 2),
-                  ),
-                );
+              context.push('/notifikasi');
             },
             borderRadius: BorderRadius.circular(10),
             child: Tooltip(

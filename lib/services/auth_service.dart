@@ -5,6 +5,7 @@ import '../data/cart_store.dart';
 import '../data/profile_store.dart';
 import 'api_client.dart';
 import 'api_config.dart';
+import 'fcm_service.dart';
 
 class AuthService {
   AuthService._();
@@ -39,6 +40,7 @@ class AuthService {
     if (token != null && token.isNotEmpty) {
       await ApiClient.instance.setToken(token);
       CartStore.instance.syncFromServer();
+      FcmService.instance.syncTokenWithBackend();
     }
 
     final user = data?['user'] ?? res['user'];
@@ -76,6 +78,7 @@ class AuthService {
     if (token != null && token.isNotEmpty) {
       await ApiClient.instance.setToken(token);
       CartStore.instance.syncFromServer();
+      FcmService.instance.syncTokenWithBackend();
     }
 
     final user = data?['user'] ?? res['user'];
@@ -84,6 +87,50 @@ class AuthService {
     }
 
     return res;
+  }
+
+  Future<Map<String, dynamic>> verifyRegisterOtp({
+    required String email,
+    required String otp,
+  }) async {
+    final res = await ApiClient.instance.post(
+      '/register/verify-otp',
+      auth: false,
+      body: {
+        'email': email.trim(),
+        'otp': otp.trim(),
+      },
+    );
+
+    final data = res['data'] is Map<String, dynamic>
+        ? res['data'] as Map<String, dynamic>
+        : null;
+
+    final token = (data?['token'] ?? res['token'])?.toString();
+    if (token != null && token.isNotEmpty) {
+      await ApiClient.instance.setToken(token);
+      CartStore.instance.syncFromServer();
+      FcmService.instance.syncTokenWithBackend();
+    }
+
+    final user = data?['user'] ?? res['user'];
+    if (user is Map<String, dynamic>) {
+      ProfileStore.instance.setFromUserJson(user);
+    }
+
+    return res;
+  }
+
+  Future<Map<String, dynamic>> resendRegisterOtp({
+    required String email,
+  }) async {
+    return await ApiClient.instance.post(
+      '/register/resend-otp',
+      auth: false,
+      body: {
+        'email': email.trim(),
+      },
+    );
   }
 
   Future<Map<String, dynamic>> loginWithGoogle() async {
@@ -131,6 +178,7 @@ class AuthService {
     if (token != null && token.isNotEmpty) {
       await ApiClient.instance.setToken(token);
       CartStore.instance.syncFromServer();
+      FcmService.instance.syncTokenWithBackend();
     }
 
     final user = data?['user'] ?? res['user'];

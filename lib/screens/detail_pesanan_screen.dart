@@ -23,7 +23,14 @@ class DetailPesananScreen extends StatelessWidget {
   String get _status => order['status'] as String? ?? 'Diproses';
   String get _courier =>
       order['courier'] as String? ?? 'Kurir belum ditentukan';
-  String? get _trackingNumber => order['trackingNumber'] as String?;
+  String? get _trackingNumber {
+    final status = _status.toLowerCase();
+    if (status.contains('kirim') || status.contains('selesai')) {
+      final tn = order['trackingNumber'] as String? ?? order['tracking_number'] as String?;
+      if (tn != null && tn.isNotEmpty) return tn;
+    }
+    return null;
+  }
   bool get _isPaid => order['isPaid'] as bool? ?? false;
   int get _productSubtotal => _unitPrice * _quantity;
   int get _total => _productSubtotal + _shippingFee - _voucherDiscount;

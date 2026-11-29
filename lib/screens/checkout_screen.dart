@@ -95,49 +95,25 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
   }
 
   Future<void> _fetchShippingCosts() async {
+    final addr = _currentAddress;
+    if (addr == null) {
+      if (mounted) {
+        setState(() {
+          _liveServices = [];
+          _servicesError = null;
+          _loadingServices = false;
+        });
+      }
+      return;
+    }
+
     if (_isFetchingShipping) return;
     _isFetchingShipping = true;
     try {
-      int? numericId = int.tryParse(_currentAddress.id);
+      int? numericId = int.tryParse(addr.id);
       if (numericId == null) {
         await ProfileStore.instance.syncAddressesFromServer();
-        numericId = int.tryParse(_currentAddress.id);
-      }
-
-      if (numericId == null && mounted) {
-        // Jika alamat belum tersimpan di server, coba buatkan dari alamat aktif
-        try {
-          final res = await ProfileService.instance.createAddress(
-            label: _currentAddress.label,
-            recipientName: _currentAddress.recipient,
-            phone: _currentAddress.phone,
-            fullAddress: _currentAddress.address,
-            province: _currentAddress.province,
-            provinceId: _currentAddress.provinceId,
-            city: _currentAddress.city,
-            cityId: _currentAddress.cityId,
-            district: _currentAddress.district,
-            districtId: _currentAddress.districtId,
-            postalCode: _currentAddress.postalCode,
-            latitude: _currentAddress.latitude,
-            longitude: _currentAddress.longitude,
-            isPrimary: true,
-          );
-          final createdId = res['data']?['id'] ?? res['address']?['id'];
-          if (createdId != null) {
-            numericId = int.tryParse(createdId.toString());
-            await ProfileStore.instance.syncAddressesFromServer();
-          }
-        } catch (_) {}
-      }
-
-      if (numericId == null || !mounted) {
-        if (mounted) {
-          setState(() {
-            _servicesError = 'Alamat belum memiliki ID yang valid di server.';
-          });
-        }
-        return;
+        numericId = int.tryParse(_currentAddress?.id ?? '');
       }
 
       setState(() {
@@ -152,6 +128,8 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
         final weight = totalQty * 300 < 1000 ? 1000 : totalQty * 300;
         final services = await ShippingService.instance.fetchCosts(
           addressId: numericId,
+          cityId: addr.cityId,
+          city: addr.city,
           weightGrams: weight,
         );
         if (!mounted) return;
@@ -214,21 +192,15 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
 
   bool get _hasItems => _checkoutItems.isNotEmpty;
 
-  ProfileAddress
-  get _currentAddress => ProfileStore.instance.addresses.firstWhere(
-    (a) => a.isPrimary,
-    orElse: () => ProfileStore.instance.addresses.isNotEmpty
-        ? ProfileStore.instance.addresses.first
-        : ProfileAddress(
-            id: 'default',
-            label: 'Utama',
-            recipient: ProfileStore.instance.name,
-            phone: ProfileStore.instance.phone,
-            address:
-                'Jl. Malioboro No. 56, Sosromenduran, Gedong Tengen, Kota Yogyakarta, D.I. Yogyakarta 55271',
-            isPrimary: true,
-          ),
-  );
+  bool get _hasAddress => ProfileStore.instance.addresses.isNotEmpty;
+
+  ProfileAddress? get _currentAddress {
+    if (!_hasAddress) return null;
+    return ProfileStore.instance.addresses.firstWhere(
+      (a) => a.isPrimary,
+      orElse: () => ProfileStore.instance.addresses.first,
+    );
+  }
 
   int get _itemsSubtotal => _checkoutItems.fold(
     0,
@@ -302,6 +274,24 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
             label: 'Login',
             textColor: Colors.white,
             onPressed: () => context.go('/login'),
+          ),
+        ),
+      );
+      return;
+    }
+
+    if (primaryAddress == null) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: const Text(
+            'Silakan tambahkan alamat pengiriman terlebih dahulu.',
+          ),
+          backgroundColor: AppTheme.errorRed,
+          action: SnackBarAction(
+            label: 'Tambah',
+            textColor: Colors.white,
+            onPressed: () => context.push('/profil/daftar-alamat'),
           ),
         ),
       );
@@ -577,6 +567,72 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
   // --- 1. ALAMAT PENGIRIMAN ---
   Widget _buildAddressSection(Responsive r) {
     final address = _currentAddress;
+
+    if (address == null) {
+      return Container(
+        padding: const EdgeInsets.all(16),
+        decoration: BoxDecoration(
+          color: AppTheme.bgCard,
+          borderRadius: BorderRadius.circular(10),
+          border: Border.all(color: AppTheme.borderLight.withValues(alpha: 0.7)),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                const Icon(
+                  Icons.location_off_outlined,
+                  size: 18,
+                  color: AppTheme.terracotta,
+                ),
+                const SizedBox(width: 8),
+                Text(
+                  'Alamat Pengiriman Belum Ada',
+                  style: GoogleFonts.plusJakartaSans(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w700,
+                    color: AppTheme.textMain,
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            Text(
+              'Anda belum memiliki alamat pengiriman. Silakan tambahkan alamat tujuan Anda agar pilihan kurir dan biaya ongkir dapat dihitung.',
+              style: GoogleFonts.plusJakartaSans(
+                fontSize: 12,
+                color: AppTheme.textMuted,
+                height: 1.4,
+              ),
+            ),
+            const SizedBox(height: 14),
+            SizedBox(
+              width: double.infinity,
+              height: 40,
+              child: ElevatedButton.icon(
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: AppTheme.primaryDark,
+                  foregroundColor: Colors.white,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                ),
+                icon: const Icon(Icons.add_location_alt_outlined, size: 16),
+                label: Text(
+                  'Tambah Alamat Pengiriman',
+                  style: GoogleFonts.plusJakartaSans(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                onPressed: () => context.push('/profil/daftar-alamat'),
+              ),
+            ),
+          ],
+        ),
+      );
+    }
 
     return Container(
       padding: const EdgeInsets.all(12),
@@ -1067,6 +1123,30 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
   }
 
   Widget _buildShippingEmptyState() {
+    if (!_hasAddress) {
+      return Padding(
+        padding: const EdgeInsets.symmetric(vertical: 4),
+        child: Row(
+          children: [
+            const Icon(
+              Icons.info_outline,
+              size: 16,
+              color: AppTheme.terracotta,
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text(
+                'Tambahkan alamat pengiriman terlebih dahulu untuk melihat pilihan kurir.',
+                style: GoogleFonts.plusJakartaSans(
+                  fontSize: 11,
+                  color: AppTheme.textMuted,
+                ),
+              ),
+            ),
+          ],
+        ),
+      );
+    }
     if (_loadingServices) {
       return Row(
         children: [

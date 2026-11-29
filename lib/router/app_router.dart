@@ -11,6 +11,7 @@ import '../screens/keranjang_screen.dart';
 import '../screens/katalog_screen.dart';
 import '../screens/lacak_pesanan_screen.dart';
 import '../screens/login_screen.dart';
+import '../screens/notifikasi_screen.dart';
 import '../screens/pesanan_screen.dart';
 import '../screens/profil_screen.dart';
 import '../screens/profil_subscreens.dart';
@@ -29,6 +30,7 @@ class AppRouter {
     '/detail-pesanan',
     '/lacak-pesanan',
     '/beri-ulasan',
+    '/notifikasi',
     '/profil',
   ];
 
@@ -74,7 +76,10 @@ class AppRouter {
         name: 'otp-verification',
         builder: (context, state) {
           final extra = _extraMap(state.extra);
-          return OtpVerificationScreen(email: extra?['email'] as String? ?? '');
+          return OtpVerificationScreen(
+            email: extra?['email'] as String? ?? '',
+            action: extra?['action'] as String? ?? 'forgot_password',
+          );
         },
       ),
       GoRoute(
@@ -132,6 +137,11 @@ class AppRouter {
         name: 'lacak-pesanan',
         builder: (context, state) =>
             LacakPesananScreen(order: _extraMap(state.extra) ?? const {}),
+      ),
+      GoRoute(
+        path: '/notifikasi',
+        name: 'notifikasi',
+        builder: (context, state) => const NotifikasiScreen(),
       ),
       GoRoute(
         path: '/beri-ulasan',

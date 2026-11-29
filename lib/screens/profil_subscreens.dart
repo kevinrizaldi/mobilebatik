@@ -2048,7 +2048,7 @@ class _AddressEditorState extends State<_AddressEditor> {
                     children: [
                       if (_latitude != null && _longitude != null) ...[
                         Text(
-                          '📍 Koordinat: ${_latitude!.toStringAsFixed(6)}, ${_longitude!.toStringAsFixed(6)}',
+                          'Koordinat: ${_latitude!.toStringAsFixed(6)}, ${_longitude!.toStringAsFixed(6)}',
                           style: GoogleFonts.plusJakartaSans(
                             fontSize: 11,
                             fontWeight: FontWeight.w700,
@@ -2198,13 +2198,10 @@ class _AddressEditorState extends State<_AddressEditor> {
                       onTap: () => setState(() => _geoErrorMsg = null),
                       child: const Padding(
                         padding: EdgeInsets.all(2),
-                        child: Text(
-                          '✕',
-                          style: TextStyle(
-                            fontSize: 12,
-                            fontWeight: FontWeight.bold,
-                            color: Color(0xFF92400E),
-                          ),
+                        child: Icon(
+                          Icons.close,
+                          size: 14,
+                          color: Color(0xFF92400E),
                         ),
                       ),
                     ),

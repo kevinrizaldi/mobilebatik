@@ -190,7 +190,8 @@ class _PesananScreenState extends State<PesananScreen> {
               : int.tryParse('${item['quantity']}') ?? 1),
     );
     final courier = raw['courier']?.toString() ?? 'JNE Reguler';
-    final tracking = raw['tracking_number']?.toString();
+    final isShippedOrDone = statusIndex == 4 || statusIndex == 5;
+    final tracking = isShippedOrDone ? raw['tracking_number']?.toString() : null;
     final createdAt = (raw['created_at']?.toString() ?? '').split('T').first;
     final hasReview =
         raw['has_review'] == true ||
@@ -200,8 +201,10 @@ class _PesananScreenState extends State<PesananScreen> {
 
     // Status sesuai kontrak backend (OrderController::formatOrder).
     // - index 1: belum dibayar → bayar / batalkan
-    // - index 3: dikirim → terima barang / lacak
-    // - index 4: selesai → ulasan
+    // - index 2: menunggu diproses → lihat detail / batalkan
+    // - index 3: diproses → lihat detail / batalkan
+    // - index 4: dikirim → terima barang / lacak
+    // - index 5: selesai → ulasan
     // Order yang sudah dibatalkan tidak menawarkan aksi bayar/batal.
     final isCancelled = status.toLowerCase().contains('batal');
     final cancelRequested = raw['cancel_requested'] == true;
@@ -209,8 +212,8 @@ class _PesananScreenState extends State<PesananScreen> {
         ? 'Lihat Detail'
         : switch (statusIndex) {
             1 => 'Bayar Sekarang',
-            3 => 'Terima Barang',
-            4 => hasReview ? 'Ulasan Terkirim' : 'Beri Ulasan',
+            4 => 'Terima Barang',
+            5 => hasReview ? 'Ulasan Terkirim' : 'Beri Ulasan',
             _ => 'Lihat Detail',
           };
     final secondaryAction = isCancelled
@@ -218,7 +221,8 @@ class _PesananScreenState extends State<PesananScreen> {
         : switch (statusIndex) {
             1 => 'Batalkan',
             2 => cancelRequested ? 'Menunggu Persetujuan' : 'Batalkan',
-            3 => 'Lacak Pengiriman',
+            3 => cancelRequested ? 'Menunggu Persetujuan' : 'Batalkan',
+            4 => 'Lacak Pengiriman',
             _ => 'Lihat Detail',
           };
 
@@ -256,11 +260,12 @@ class _PesananScreenState extends State<PesananScreen> {
     );
   }
 
-  static const int _cancelledStatus = 5;
+  static const int _cancelledStatus = 6;
 
   static const List<String> _statuses = [
     'Semua',
     'Menunggu Pembayaran',
+    'Menunggu Diproses',
     'Diproses',
     'Dikirim',
     'Selesai',
@@ -548,7 +553,8 @@ class _PesananScreenState extends State<PesananScreen> {
         ? AppTheme.errorRed
         : switch (order.statusIndex) {
             1 => AppTheme.terracotta,
-            3 => AppTheme.successGreen,
+            2 => const Color(0xFF1E88E5),
+            4 => AppTheme.successGreen,
             _ => AppTheme.textMuted,
           };
 
