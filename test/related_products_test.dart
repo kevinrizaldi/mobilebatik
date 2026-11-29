@@ -86,4 +86,42 @@ void main() {
       tester.view.resetDevicePixelRatio();
     });
   });
+
+  testWidgets('DetailProdukScreen shows warning when tapping Keranjang or Beli Sekarang without size', (
+    WidgetTester tester,
+  ) async {
+    tester.view.physicalSize = const Size(390 * 2, 844 * 2);
+    tester.view.devicePixelRatio = 2.0;
+
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.lightTheme,
+        home: const DetailProdukScreen(
+          product: {
+            'name': 'Kemeja Batik Parang',
+            'category': 'Baju Batik',
+            'price': 'Rp 285.000',
+            'sizeStock': {'S': 5, 'M': 5, 'L': 5},
+          },
+        ),
+      ),
+    );
+    await tester.pump();
+
+    await tester.tap(find.text('+ Keranjang'));
+    await tester.pump();
+
+    expect(find.text('Silakan pilih ukuran terlebih dahulu.'), findsOneWidget);
+    expect(find.text('Silakan pilih ukuran terlebih dahulu sebelum melanjutkan.'), findsOneWidget);
+
+    await tester.tap(find.text('Beli Sekarang'));
+    await tester.pump();
+
+    expect(find.text('Silakan pilih ukuran terlebih dahulu.'), findsOneWidget);
+
+    addTearDown(() {
+      tester.view.resetPhysicalSize();
+      tester.view.resetDevicePixelRatio();
+    });
+  });
 }
