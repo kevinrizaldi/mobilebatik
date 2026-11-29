@@ -9,6 +9,7 @@ import '../services/api_client.dart';
 import '../services/product_service.dart';
 import '../theme/app_theme.dart';
 import '../utils/responsive.dart';
+import '../widgets/batik_header_logo.dart';
 import '../widgets/bottom_nav_bar.dart';
 import '../widgets/notification_button.dart';
 
@@ -341,49 +342,10 @@ class _HomeScreenState extends State<HomeScreen> {
       surfaceTintColor: Colors.transparent,
       automaticallyImplyLeading: false,
       toolbarHeight: r.isMedium || r.isLarge || r.isXLarge ? 64 : 56,
-      title: Row(
-        children: [
-          Container(
-            width: 36,
-            height: 36,
-            decoration: BoxDecoration(
-              color: const Color(0xFF1C130D),
-              borderRadius: BorderRadius.circular(8),
-            ),
-            alignment: Alignment.center,
-            child: Text(
-              'HS',
-              style: GoogleFonts.outfit(
-                color: Colors.white,
-                fontWeight: FontWeight.w700,
-                fontSize: r.fontMd,
-              ),
-            ),
-          ),
-          SizedBox(width: r.spacingSm),
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(
-                'Hamzah Style',
-                style: GoogleFonts.plusJakartaSans(
-                  fontSize: r.fontMd,
-                  fontWeight: FontWeight.w700,
-                  color: AppTheme.textMain,
-                ),
-              ),
-              Text(
-                'Official Store',
-                style: GoogleFonts.plusJakartaSans(
-                  fontSize: r.fontXs,
-                  fontWeight: FontWeight.w500,
-                  color: AppTheme.textSubtle,
-                ),
-              ),
-            ],
-          ),
-        ],
+      title: BatikAppBarLogo(
+        titleFontSize: r.fontMd,
+        subtitleFontSize: r.fontXs,
+        spacing: r.spacingSm,
       ),
       actions: [
         NotificationButton(
