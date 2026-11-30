@@ -505,8 +505,24 @@ class _KeranjangScreenState extends State<KeranjangScreen> {
           _quantityButton(
             icon: Icons.remove_rounded,
             label: 'Kurangi jumlah',
-            isEnabled: item.quantity > 1,
-            onPressed: () => store.changeQuantity(item.id, -1),
+            isEnabled: true,
+            onPressed: () async {
+              if (item.quantity > 1) {
+                store.changeQuantity(item.id, -1);
+              } else {
+                final confirmed = await _showDeleteConfirmation(
+                  singleItem: item,
+                );
+                if (confirmed == true && mounted) {
+                  store.removeItem(item.id);
+                  AppSnackBar.show(
+                    context,
+                    '${item.name} dihapus dari keranjang',
+                    type: AppSnackType.info,
+                  );
+                }
+              }
+            },
           ),
           SizedBox(
             width: 22,

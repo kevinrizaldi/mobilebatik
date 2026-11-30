@@ -212,4 +212,140 @@ void main() {
       tester.view.resetDevicePixelRatio();
     });
   });
+
+  testWidgets('Minus button when quantity is 1 shows delete confirmation popup and cancels on "Tidak"', (tester) async {
+    tester.view.physicalSize = const Size(390 * 2, 844 * 2);
+    tester.view.devicePixelRatio = 2.0;
+
+    final store = CartStore.instance;
+    store.items.clear();
+    store.items.add(
+      CartItem(
+        id: 'c1',
+        name: 'Kemeja Cowo Parang',
+        variant: 'Ukuran L',
+        imageUrl: '',
+        unitPrice: 200000,
+        quantity: 1,
+        isSelected: false,
+      ),
+    );
+
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.lightTheme,
+        home: const KeranjangScreen(),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    // Tap minus button
+    final minusBtn = find.byTooltip('Kurangi jumlah');
+    expect(minusBtn, findsOneWidget);
+    await tester.tap(minusBtn);
+    await tester.pumpAndSettle();
+
+    // Popup shows
+    expect(find.text('Anda yakin menghapus produk ini?'), findsOneWidget);
+    expect(find.text('Kemeja Cowo Parang (Ukuran L)'), findsOneWidget);
+
+    // Tap "Tidak"
+    await tester.tap(find.text('Tidak'));
+    await tester.pumpAndSettle();
+
+    // Item not deleted, quantity remains 1
+    expect(find.text('Anda yakin menghapus produk ini?'), findsNothing);
+    expect(store.items.length, 1);
+    expect(store.items.first.quantity, 1);
+
+    addTearDown(() {
+      tester.view.resetPhysicalSize();
+      tester.view.resetDevicePixelRatio();
+    });
+  });
+
+  testWidgets('Minus button when quantity is 1 confirms deletion on "Iya" and removes item', (tester) async {
+    tester.view.physicalSize = const Size(390 * 2, 844 * 2);
+    tester.view.devicePixelRatio = 2.0;
+
+    final store = CartStore.instance;
+    store.items.clear();
+    store.items.add(
+      CartItem(
+        id: 'c1',
+        name: 'Kemeja Cowo Parang',
+        variant: 'Ukuran L',
+        imageUrl: '',
+        unitPrice: 200000,
+        quantity: 1,
+        isSelected: false,
+      ),
+    );
+
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.lightTheme,
+        home: const KeranjangScreen(),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    // Tap minus button
+    await tester.tap(find.byTooltip('Kurangi jumlah'));
+    await tester.pumpAndSettle();
+
+    // Confirm deletion
+    await tester.tap(find.text('Iya'));
+    await tester.pumpAndSettle();
+
+    // Item deleted, toast shown
+    expect(find.text('Anda yakin menghapus produk ini?'), findsNothing);
+    expect(store.items.isEmpty, isTrue);
+    expect(find.text('Kemeja Cowo Parang dihapus dari keranjang'), findsOneWidget);
+
+    addTearDown(() {
+      tester.view.resetPhysicalSize();
+      tester.view.resetDevicePixelRatio();
+    });
+  });
+
+  testWidgets('Minus button when quantity > 1 decreases quantity without popup', (tester) async {
+    tester.view.physicalSize = const Size(390 * 2, 844 * 2);
+    tester.view.devicePixelRatio = 2.0;
+
+    final store = CartStore.instance;
+    store.items.clear();
+    store.items.add(
+      CartItem(
+        id: 'c1',
+        name: 'Kemeja Cowo Parang',
+        variant: 'Ukuran L',
+        imageUrl: '',
+        unitPrice: 200000,
+        quantity: 2,
+        isSelected: false,
+      ),
+    );
+
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.lightTheme,
+        home: const KeranjangScreen(),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    // Tap minus button
+    await tester.tap(find.byTooltip('Kurangi jumlah'));
+    await tester.pumpAndSettle();
+
+    // No popup, quantity decreased to 1
+    expect(find.text('Anda yakin menghapus produk ini?'), findsNothing);
+    expect(store.items.first.quantity, 1);
+
+    addTearDown(() {
+      tester.view.resetPhysicalSize();
+      tester.view.resetDevicePixelRatio();
+    });
+  });
 }
