@@ -52,13 +52,13 @@ class _KeranjangScreenState extends State<KeranjangScreen> {
   }
 
   @override
-  Widget build(BuildContext context) {
-    final r = Responsive.of(context);
+  Widget build(BuildContext buildContext) {
+    final r = Responsive.of(buildContext);
     final store = CartStore.instance;
 
     return AnimatedBuilder(
       animation: store,
-      builder: (context, _) {
+      builder: (_, child) {
         return Scaffold(
           backgroundColor: AppTheme.bgWarm,
           appBar: AppBar(
@@ -119,22 +119,45 @@ class _KeranjangScreenState extends State<KeranjangScreen> {
                         ),
                       ),
                       GestureDetector(
-                        onTap: store.selectedItemCount == 0
-                            ? null
-                            : store.removeSelected,
+                        onTap: () async {
+                          if (store.selectedItemCount == 0) {
+                            AppSnackBar.show(
+                              context,
+                              'Pilih produk yang ingin dihapus terlebih dahulu',
+                              type: AppSnackType.info,
+                            );
+                            return;
+                          }
+                          final count = store.selectedItemCount;
+                          final confirmed = await _showDeleteConfirmation(
+                            selectedCount: count,
+                          );
+                          if (confirmed == true && mounted) {
+                            store.removeSelected();
+                            AppSnackBar.show(
+                              context,
+                              '$count produk terpilih berhasil dihapus',
+                              type: AppSnackType.info,
+                            );
+                          }
+                        },
                         child: Row(
                           children: [
                             Icon(
                               Icons.delete_outline_rounded,
                               size: r.iconSm,
-                              color: AppTheme.textMuted,
+                              color: store.selectedItemCount == 0
+                                  ? AppTheme.textMuted.withValues(alpha: 0.5)
+                                  : AppTheme.textMuted,
                             ),
                             const SizedBox(width: 4),
                             Text(
                               'Hapus',
                               style: GoogleFonts.plusJakartaSans(
                                 fontSize: r.fontSm,
-                                color: AppTheme.textMuted,
+                                color: store.selectedItemCount == 0
+                                    ? AppTheme.textMuted.withValues(alpha: 0.5)
+                                    : AppTheme.textMuted,
                               ),
                             ),
                           ],
@@ -187,76 +210,108 @@ class _KeranjangScreenState extends State<KeranjangScreen> {
     );
   }
 
-  Future<bool?> _confirmDeleteItem() {
+  Future<bool?> _showDeleteConfirmation({
+    CartItem? singleItem,
+    int? selectedCount,
+  }) {
+    final isSingle = singleItem != null;
+    final title = isSingle
+        ? 'Anda yakin menghapus produk ini?'
+        : 'Anda yakin menghapus produk terpilih?';
+
+    final message = isSingle
+        ? (singleItem.variant.isNotEmpty
+            ? '${singleItem.name} (${singleItem.variant})'
+            : singleItem.name)
+        : '${selectedCount ?? CartStore.instance.selectedItemCount} produk terpilih akan dihapus dari keranjang.';
+
     return showDialog<bool>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        backgroundColor: AppTheme.bgCard,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-        title: Text(
-          'Hapus dari Keranjang?',
-          style: GoogleFonts.plusJakartaSans(
-            fontSize: 15,
-            fontWeight: FontWeight.w700,
-            color: AppTheme.textMain,
-          ),
+      builder: (ctx) => Dialog(
+        backgroundColor: Colors.white,
+        surfaceTintColor: Colors.transparent,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(18),
+          side: const BorderSide(color: Color(0xFFECE4D8)),
         ),
-        content: Text(
-          'Item ini akan dihapus dari keranjang belanja kamu.',
-          style: GoogleFonts.plusJakartaSans(
-            fontSize: 13,
-            color: AppTheme.textMuted,
-          ),
-        ),
-        actionsPadding: const EdgeInsets.fromLTRB(20, 0, 20, 18),
-        actions: [
-          Row(
+        insetPadding: const EdgeInsets.symmetric(horizontal: 24, vertical: 24),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(20, 22, 20, 20),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Expanded(
-                child: OutlinedButton(
-                  onPressed: () => Navigator.of(ctx).pop(false),
-                  style: OutlinedButton.styleFrom(
-                    minimumSize: const Size(0, 44),
-                    side: const BorderSide(color: AppTheme.borderLight),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(10),
-                    ),
-                  ),
-                  child: Text(
-                    'Batal',
-                    style: GoogleFonts.plusJakartaSans(
-                      fontSize: 13,
-                      fontWeight: FontWeight.w600,
-                      color: AppTheme.textMuted,
-                    ),
-                  ),
+              Text(
+                title,
+                style: GoogleFonts.plusJakartaSans(
+                  fontSize: 16,
+                  fontWeight: FontWeight.w700,
+                  color: const Color(0xFFE11D48),
                 ),
               ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: ElevatedButton(
-                  onPressed: () => Navigator.of(ctx).pop(true),
-                  style: ElevatedButton.styleFrom(
-                    minimumSize: const Size(0, 44),
-                    backgroundColor: AppTheme.errorRed,
-                    foregroundColor: Colors.white,
-                    elevation: 0,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(10),
-                    ),
-                  ),
-                  child: Text(
-                    'Hapus',
-                    style: GoogleFonts.plusJakartaSans(
-                      fontSize: 13,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
+              const SizedBox(height: 10),
+              Text(
+                message,
+                style: GoogleFonts.plusJakartaSans(
+                  fontSize: 13.5,
+                  height: 1.4,
+                  color: const Color(0xFF44403C),
                 ),
+              ),
+              const SizedBox(height: 24),
+              Row(
+                children: [
+                  Expanded(
+                    child: ElevatedButton(
+                      onPressed: () => Navigator.of(ctx).pop(true),
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: const Color(0xFFE11D48),
+                        foregroundColor: Colors.white,
+                        elevation: 0,
+                        minimumSize: const Size(0, 44),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                      ),
+                      child: Text(
+                        'Iya',
+                        style: GoogleFonts.plusJakartaSans(
+                          fontSize: 13.5,
+                          fontWeight: FontWeight.w600,
+                          color: Colors.white,
+                        ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: OutlinedButton(
+                      onPressed: () => Navigator.of(ctx).pop(false),
+                      style: OutlinedButton.styleFrom(
+                        backgroundColor: Colors.white,
+                        foregroundColor: const Color(0xFF44403C),
+                        elevation: 0,
+                        minimumSize: const Size(0, 44),
+                        side: const BorderSide(color: Color(0xFFECE4D8)),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                      ),
+                      child: Text(
+                        'Tidak',
+                        style: GoogleFonts.plusJakartaSans(
+                          fontSize: 13.5,
+                          fontWeight: FontWeight.w600,
+                          color: const Color(0xFF44403C),
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
               ),
             ],
           ),
-        ],
+        ),
       ),
     );
   }
@@ -289,10 +344,19 @@ class _KeranjangScreenState extends State<KeranjangScreen> {
         ),
       ),
       confirmDismiss: (_) async {
-        final confirmed = await _confirmDeleteItem();
-        if (confirmed != true) return false;
-        store.removeItem(item.id);
-        return true;
+        final confirmed = await _showDeleteConfirmation(singleItem: item);
+        if (confirmed == true) {
+          store.removeItem(item.id);
+          if (mounted) {
+            AppSnackBar.show(
+              context,
+              '${item.name} dihapus dari keranjang',
+              type: AppSnackType.info,
+            );
+          }
+          return true;
+        }
+        return false;
       },
       child: Container(
       padding: const EdgeInsets.all(10),
@@ -364,7 +428,19 @@ class _KeranjangScreenState extends State<KeranjangScreen> {
                       child: IconButton(
                         tooltip: 'Hapus item',
                         padding: EdgeInsets.zero,
-                        onPressed: () => store.removeItem(item.id),
+                        onPressed: () async {
+                          final confirmed = await _showDeleteConfirmation(
+                            singleItem: item,
+                          );
+                          if (confirmed == true && mounted) {
+                            store.removeItem(item.id);
+                            AppSnackBar.show(
+                              context,
+                              '${item.name} dihapus dari keranjang',
+                              type: AppSnackType.info,
+                            );
+                          }
+                        },
                         icon: Icon(
                           Icons.delete_outline_rounded,
                           size: r.iconSm - 2,
