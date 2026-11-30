@@ -31,12 +31,14 @@ class ProductService {
     String? search,
     String? category,
     String sort = 'latest',
+    bool? featured,
   }) async {
     final query = <String, String>{
       'sort': sort,
       if (search != null && search.trim().isNotEmpty) 'search': search.trim(),
       if (category != null && category.isNotEmpty && category != 'Semua')
         'category': category,
+      if (featured != null && featured) 'featured': '1',
     };
 
     final res = await ApiClient.instance.get(

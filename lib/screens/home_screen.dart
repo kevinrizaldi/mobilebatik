@@ -23,6 +23,7 @@ class HomeScreen extends StatefulWidget {
 class _HomeScreenState extends State<HomeScreen> {
   List<Map<String, dynamic>> _categories = [];
   List<Map<String, dynamic>> _featuredProducts = [];
+  List<Map<String, dynamic>> _bannerProducts = [];
   bool _isLoading = true;
   String? _errorMessage;
   DateTime? _lastBackPressed;
@@ -43,13 +44,31 @@ class _HomeScreenState extends State<HomeScreen> {
     try {
       final results = await Future.wait([
         ProductService.instance.fetchCategoryObjects(),
+        ProductService.instance.fetchProducts(featured: true),
         ProductService.instance.fetchProducts(sort: 'latest'),
       ]);
 
       if (!mounted) return;
+      final featured = results[1];
+      final latest = results[2];
+
+      // Sesuai logika Laravel web (web.php:58-85):
+      // Banner memprioritaskan produk utama (featured), jika < 4 disuplemen dengan produk terbaru.
+      final bannerList = <Map<String, dynamic>>[...featured];
+      if (bannerList.length < 4) {
+        final existingIds = bannerList.map((p) => p['id']).toSet();
+        for (final p in latest) {
+          if (!existingIds.contains(p['id'])) {
+            bannerList.add(p);
+            if (bannerList.length >= 4) break;
+          }
+        }
+      }
+
       setState(() {
         _categories = results[0];
-        _featuredProducts = results[1];
+        _featuredProducts = featured;
+        _bannerProducts = bannerList;
         _isLoading = false;
       });
     } on ApiException catch (e) {
@@ -135,7 +154,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 padding: EdgeInsets.fromLTRB(pad, 12, pad, 0),
                 child: _HeroBanner(
                   r: r,
-                  products: _featuredProducts,
+                  products: _bannerProducts,
                   isLoading: _isLoading,
                 ),
               ),
@@ -305,6 +324,45 @@ class _HomeScreenState extends State<HomeScreen> {
                         ),
                       ),
                     ],
+                  ),
+                ),
+              )
+            else if (_featuredProducts.isEmpty)
+              SliverToBoxAdapter(
+                child: Padding(
+                  padding: EdgeInsets.fromLTRB(pad, 0, pad, 32),
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      vertical: 36,
+                      horizontal: 20,
+                    ),
+                    decoration: BoxDecoration(
+                      color: Colors.white,
+                      borderRadius: BorderRadius.circular(r.cardRadius),
+                      border: Border.all(color: AppTheme.borderLight),
+                    ),
+                    child: Column(
+                      children: [
+                        Text(
+                          'Belum ada Produk Utama yang dipilih.',
+                          textAlign: TextAlign.center,
+                          style: GoogleFonts.plusJakartaSans(
+                            fontSize: r.fontSm,
+                            fontWeight: FontWeight.w700,
+                            color: AppTheme.textMain,
+                          ),
+                        ),
+                        const SizedBox(height: 6),
+                        Text(
+                          'Admin dapat memilih maksimal 8 produk utama melalui panel website.',
+                          textAlign: TextAlign.center,
+                          style: GoogleFonts.plusJakartaSans(
+                            fontSize: r.fontXs,
+                            color: AppTheme.textSubtle,
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
                 ),
               )
