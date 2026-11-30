@@ -573,17 +573,17 @@ class _KatalogProductCard extends StatelessWidget {
             ),
             Expanded(
               child: Padding(
-                padding: EdgeInsets.all(r.spacingSm),
+                padding: EdgeInsets.fromLTRB(r.spacingSm, 8, r.spacingSm, 8),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
                       name,
                       style: GoogleFonts.plusJakartaSans(
-                        fontSize: r.fontSm + 1,
+                        fontSize: r.fontSm,
                         fontWeight: FontWeight.w600,
                         color: AppTheme.textMain,
-                        height: 1.25,
+                        height: 1.2,
                       ),
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
@@ -593,12 +593,16 @@ class _KatalogProductCard extends StatelessWidget {
                       crossAxisAlignment: CrossAxisAlignment.baseline,
                       textBaseline: TextBaseline.alphabetic,
                       children: [
-                        Text(
-                          price,
-                          style: GoogleFonts.outfit(
-                            fontSize: r.fontLg - 1,
-                            fontWeight: FontWeight.w700,
-                            color: AppTheme.primaryDark,
+                        Flexible(
+                          child: Text(
+                            price,
+                            style: GoogleFonts.outfit(
+                              fontSize: r.fontLg - 1,
+                              fontWeight: FontWeight.w700,
+                              color: AppTheme.primaryDark,
+                            ),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
                           ),
                         ),
                         if (originalPrice != null) ...[
@@ -653,15 +657,15 @@ class _KatalogProductCard extends StatelessWidget {
                           ),
                         ),
                         Container(
-                          width: 28,
-                          height: 28,
+                          width: 26,
+                          height: 26,
                           decoration: BoxDecoration(
                             color: AppTheme.primaryDark,
-                            borderRadius: BorderRadius.circular(8),
+                            borderRadius: BorderRadius.circular(6),
                           ),
                           child: Icon(
                             Icons.add_shopping_cart_rounded,
-                            size: r.iconSm - 4,
+                            size: 14,
                             color: Colors.white,
                           ),
                         ),

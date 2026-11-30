@@ -58,10 +58,14 @@ class Responsive {
   }
 
   double get productGridAspectRatio {
-    if (isLandscape && isMobile) return 0.70;
-    if (isMedium) return 0.66;
-    if (isLarge) return 0.65;
-    return 0.62;
+    final cols = productGridColumns;
+    final pad = pagePaddingH * 2;
+    final spacing = spacingMd * (cols - 1);
+    final cardWidth = (screenWidth - pad - spacing) / cols;
+    // Tinggi area info yang pas untuk 2 baris nama produk + harga + rating/terjual + keranjang
+    final infoHeight = val(xs: 100.0, sm: 104.0, md: 108.0, lg: 114.0, xl: 120.0);
+    final ratio = cardWidth / (cardWidth + infoHeight);
+    return double.parse(ratio.clamp(0.58, 0.74).toStringAsFixed(2));
   }
 
   double get formMaxWidth => val(sm: 420.0, md: 480.0, lg: 520.0, xl: 560.0);
