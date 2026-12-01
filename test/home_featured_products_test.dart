@@ -99,8 +99,8 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    // Verify "Produk Utama" header is present
-    expect(find.text('Produk Utama'), findsOneWidget);
+    // Verify "Produk Utama" header (and featured badge) is present
+    expect(find.text('Produk Utama'), findsWidgets);
 
     // Verify "kemeja cowo" (the only featured product) is rendered
     expect(find.text('kemeja cowo'), findsWidgets);

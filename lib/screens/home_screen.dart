@@ -108,46 +108,6 @@ class _HomeScreenState extends State<HomeScreen> {
         bottomNavigationBar: const BottomNavBar(currentIndex: 0),
         body: CustomScrollView(
           slivers: [
-            // Search bar (Full Width)
-            SliverToBoxAdapter(
-              child: Padding(
-                padding: EdgeInsets.fromLTRB(pad, 12, pad, 8),
-                child: GestureDetector(
-                  onTap: () => context.go('/katalog'),
-                  child: Container(
-                    height: 46,
-                    padding: const EdgeInsets.symmetric(horizontal: 14),
-                    decoration: BoxDecoration(
-                      color: AppTheme.inputBg,
-                      borderRadius: BorderRadius.circular(
-                        r.cardRadius * 0.75,
-                      ),
-                    ),
-                    child: Row(
-                      children: [
-                        const Icon(
-                          Icons.search_rounded,
-                          size: 20,
-                          color: AppTheme.textSubtle,
-                        ),
-                        const SizedBox(width: 10),
-                        Expanded(
-                          child: Text(
-                            'Cari produk batik...',
-                            style: GoogleFonts.plusJakartaSans(
-                              fontSize: r.fontMd,
-                              color: AppTheme.textSubtle,
-                            ),
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
-            ),
-
             // Hero Banner (Carousel Produk Unggulan Sesuai Laravel Web)
             SliverToBoxAdapter(
               child: Padding(
@@ -384,6 +344,8 @@ class _HomeScreenState extends State<HomeScreen> {
                         name: p['name']?.toString() ?? '',
                         price: p['price']?.toString() ?? 'Rp 0',
                         originalPrice: p['originalPrice']?.toString(),
+                        discountPercent:
+                            (p['discountPercent'] as num?)?.toInt() ?? 0,
                         rating: p['rating']?.toString() ?? '5.0',
                         sold: p['sold']?.toString() ?? '0',
                         imageUrl: p['imageUrl']?.toString() ?? '',
@@ -496,7 +458,7 @@ class _HeroBannerState extends State<_HeroBanner> {
 
   List<Map<String, dynamic>> get _bannerItems {
     if (widget.products.isEmpty) return const [];
-    return widget.products.take(5).toList();
+    return widget.products.take(4).toList();
   }
 
   int get _slideCount => _bannerItems.isNotEmpty ? _bannerItems.length : 1;
@@ -554,6 +516,9 @@ class _HeroBannerState extends State<_HeroBanner> {
                 final product = items[index];
                 final name = product['name']?.toString() ?? 'Batik Nusantara';
                 final price = product['price']?.toString() ?? 'Rp 0';
+                final originalPrice = product['originalPrice']?.toString();
+                final discountPercent =
+                    (product['discountPercent'] as num?)?.toInt() ?? 0;
                 final imageUrl = product['imageUrl']?.toString() ?? '';
 
                 return GestureDetector(
@@ -617,20 +582,59 @@ class _HeroBannerState extends State<_HeroBanner> {
                               ),
                             ),
                             const SizedBox(height: 4),
-                            Text(
-                              price,
-                              style: GoogleFonts.plusJakartaSans(
-                                fontSize: 16,
-                                fontWeight: FontWeight.w700,
-                                color: Colors.white,
-                                shadows: const [
-                                  Shadow(
-                                    color: Colors.black87,
-                                    blurRadius: 6,
-                                    offset: Offset(0, 1),
+                            Wrap(
+                              crossAxisAlignment: WrapCrossAlignment.center,
+                              spacing: 8,
+                              runSpacing: 4,
+                              children: [
+                                Text(
+                                  price,
+                                  style: GoogleFonts.plusJakartaSans(
+                                    fontSize: 16,
+                                    fontWeight: FontWeight.w700,
+                                    color: Colors.white,
+                                    shadows: const [
+                                      Shadow(
+                                        color: Colors.black87,
+                                        blurRadius: 6,
+                                        offset: Offset(0, 1),
+                                      ),
+                                    ],
                                   ),
+                                ),
+                                if (originalPrice != null &&
+                                    originalPrice.isNotEmpty) ...[
+                                  Text(
+                                    originalPrice,
+                                    style: GoogleFonts.plusJakartaSans(
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.w500,
+                                      color: Colors.white70,
+                                      decoration: TextDecoration.lineThrough,
+                                      decorationColor: Colors.white70,
+                                    ),
+                                  ),
+                                  if (discountPercent > 0)
+                                    Container(
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 6,
+                                        vertical: 2,
+                                      ),
+                                      decoration: BoxDecoration(
+                                        color: AppTheme.errorRed,
+                                        borderRadius: BorderRadius.circular(4),
+                                      ),
+                                      child: Text(
+                                        'Diskon $discountPercent%',
+                                        style: GoogleFonts.plusJakartaSans(
+                                          fontSize: 10,
+                                          fontWeight: FontWeight.w700,
+                                          color: Colors.white,
+                                        ),
+                                      ),
+                                    ),
                                 ],
-                              ),
+                              ],
                             ),
                           ],
                         ),
@@ -815,6 +819,7 @@ class _ProductCard extends StatelessWidget {
   final String name;
   final String price;
   final String? originalPrice;
+  final int discountPercent;
   final String rating;
   final String sold;
   final String imageUrl;
@@ -826,6 +831,7 @@ class _ProductCard extends StatelessWidget {
     required this.name,
     required this.price,
     this.originalPrice,
+    this.discountPercent = 0,
     required this.rating,
     required this.sold,
     required this.imageUrl,
@@ -893,34 +899,10 @@ class _ProductCard extends StatelessWidget {
                       ),
                     ),
 
-                    if (originalPrice != null)
-                      Positioned(
-                        top: 8,
-                        left: 8,
-                        child: Container(
-                          padding: EdgeInsets.symmetric(
-                            horizontal: r.spacingSm,
-                            vertical: 3,
-                          ),
-                          decoration: BoxDecoration(
-                            color: AppTheme.errorRed,
-                            borderRadius: BorderRadius.circular(5),
-                          ),
-                          child: Text(
-                            'PROMO',
-                            style: GoogleFonts.plusJakartaSans(
-                              fontSize: r.fontXs - 1,
-                              fontWeight: FontWeight.w700,
-                              color: Colors.white,
-                            ),
-                          ),
-                        ),
-                      ),
-
                     if (isFeatured)
                       Positioned(
                         top: 8,
-                        left: originalPrice != null ? 62 : 8,
+                        left: 8,
                         child: Container(
                           padding: EdgeInsets.symmetric(
                             horizontal: r.spacingSm,
@@ -931,11 +913,37 @@ class _ProductCard extends StatelessWidget {
                             borderRadius: BorderRadius.circular(5),
                           ),
                           child: Text(
-                            'UTAMA',
+                            'Produk Utama',
                             style: GoogleFonts.plusJakartaSans(
                               fontSize: r.fontXs - 1,
                               fontWeight: FontWeight.w700,
                               color: const Color(0xFFE5C38E),
+                            ),
+                          ),
+                        ),
+                      ),
+
+                    if (originalPrice != null)
+                      Positioned(
+                        top: 8,
+                        right: 8,
+                        child: Container(
+                          padding: EdgeInsets.symmetric(
+                            horizontal: r.spacingSm,
+                            vertical: 3,
+                          ),
+                          decoration: BoxDecoration(
+                            color: AppTheme.errorRed,
+                            borderRadius: BorderRadius.circular(5),
+                          ),
+                          child: Text(
+                            discountPercent > 0
+                                ? 'Diskon $discountPercent%'
+                                : 'PROMO',
+                            style: GoogleFonts.plusJakartaSans(
+                              fontSize: r.fontXs - 1,
+                              fontWeight: FontWeight.w700,
+                              color: Colors.white,
                             ),
                           ),
                         ),
@@ -970,10 +978,10 @@ class _ProductCard extends StatelessWidget {
                         Flexible(
                           child: Text(
                             price,
-                            style: GoogleFonts.outfit(
+                            style: GoogleFonts.plusJakartaSans(
                               fontSize: r.fontLg - 1,
-                              fontWeight: FontWeight.w700,
-                              color: AppTheme.primaryDark,
+                              fontWeight: FontWeight.w800,
+                              color: AppTheme.textMain,
                             ),
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
@@ -988,6 +996,7 @@ class _ProductCard extends StatelessWidget {
                                 fontSize: r.fontXs,
                                 color: AppTheme.textSubtle,
                                 decoration: TextDecoration.lineThrough,
+                                decorationColor: AppTheme.textSubtle,
                               ),
                               overflow: TextOverflow.ellipsis,
                             ),

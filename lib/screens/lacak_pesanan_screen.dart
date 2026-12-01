@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:url_launcher/url_launcher.dart';
 import '../data/profile_store.dart';
 import '../theme/app_theme.dart';
 import '../utils/responsive.dart';
@@ -16,6 +17,28 @@ class LacakPesananScreen extends StatelessWidget {
   String get _trackingNumber =>
       order['trackingNumber'] as String? ?? 'Resi belum tersedia';
   String get _orderedAt => order['orderedAt'] as String? ?? '-';
+
+  bool get _hasTrackingNumber {
+    final resi = _trackingNumber.trim();
+    return resi.isNotEmpty && resi != 'Resi belum tersedia' && resi != '-';
+  }
+
+  Uri? get _courierTrackUrl {
+    if (!_hasTrackingNumber) return null;
+    final k = _courier.toLowerCase();
+    final url = switch (true) {
+      _ when k.contains('jne') => 'https://www.jne.co.id/tracking-package',
+      _ when k.contains('j&t') || k.contains('jnt') => 'https://www.jet.co.id/track',
+      _ when k.contains('sicepat') => 'https://www.sicepat.com/checkAwb',
+      _ when k.contains('pos') => 'https://www.posindonesia.co.id/id/tracking',
+      _ when k.contains('tiki') => 'https://www.tiki.id/id/track',
+      _ when k.contains('anteraja') => 'https://anteraja.id/tracking',
+      _ when k.contains('ninja') => 'https://www.ninjaxpress.co/id-id/tracking',
+      _ when k.contains('id express') || k.contains('idx') => 'https://idexpress.com/tracking/',
+      _ => 'https://cekresi.com/?noresi=${Uri.encodeComponent(_trackingNumber.trim())}',
+    };
+    return Uri.tryParse(url);
+  }
 
   int get _currentStep {
     return switch (_status) {
@@ -198,6 +221,39 @@ class LacakPesananScreen extends StatelessWidget {
               ),
             ],
           ),
+          if (_courierTrackUrl != null) ...[
+            const SizedBox(height: 10),
+            SizedBox(
+              width: double.infinity,
+              child: OutlinedButton.icon(
+                onPressed: () async {
+                  final url = _courierTrackUrl!;
+                  final ok = await launchUrl(url, mode: LaunchMode.externalApplication);
+                  if (!ok && context.mounted) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(content: Text('Tidak dapat membuka situs kurir.')),
+                    );
+                  }
+                },
+                icon: const Icon(Icons.open_in_new_rounded, size: 15),
+                label: Text(
+                  'Lacak di Situs Resmi Kurir',
+                  style: GoogleFonts.plusJakartaSans(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: AppTheme.primaryDark,
+                  side: const BorderSide(color: AppTheme.borderLight),
+                  padding: const EdgeInsets.symmetric(vertical: 9),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                ),
+              ),
+            ),
+          ],
         ],
       ),
     );

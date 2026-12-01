@@ -119,7 +119,7 @@ void main() {
   }
 
   testWidgets(
-    'kartu Diproses: primer Lihat Detail + sekunder Batalkan (bukan dua Lihat Detail)',
+    'kartu Diproses: hanya menampilkan Lihat Detail (tidak ada Batalkan sesuai website)',
     (tester) async {
       ignoreNetworkImageErrors();
       setupMocks();
@@ -129,8 +129,28 @@ void main() {
       await tester.tap(find.text('Diproses (1)'));
       await tester.pump();
 
-      expect(find.text('Lihat Detail'), findsOneWidget);
-      expect(find.text('Batalkan'), findsOneWidget);
+      // Sesuai website: Diproses hanya punya Lihat Detail (primary & secondary keduanya Lihat Detail)
+      expect(find.text('Lihat Detail'), findsWidgets);
+      expect(find.text('Batalkan'), findsNothing,
+          reason: 'website tidak menampilkan Batalkan untuk status Diproses');
+
+      ApiClient.debugClientOverride = null;
+    },
+  );
+
+  testWidgets(
+    'kartu Menunggu Pembayaran: menampilkan Batalkan (sesuai website)',
+    (tester) async {
+      ignoreNetworkImageErrors();
+      setupMocks();
+      await ApiClient.instance.setToken('token-tes');
+
+      await pumpPesanan(tester);
+      await tester.tap(find.text('Menunggu Pembayaran (1)'));
+      await tester.pump();
+
+      expect(find.text('Batalkan'), findsOneWidget,
+          reason: 'website menampilkan Batalkan untuk Menunggu Pembayaran');
 
       final batalkan = tester.widget<OutlinedButton>(
         find.widgetWithText(OutlinedButton, 'Batalkan'),
@@ -146,47 +166,7 @@ void main() {
   );
 
   testWidgets(
-    'setelah ajukan pembatalan, tombol berubah jadi Menunggu Persetujuan',
-    (tester) async {
-      ignoreNetworkImageErrors();
-      setupMocks();
-      await ApiClient.instance.setToken('token-tes');
-
-      await pumpPesanan(tester);
-      await tester.tap(find.text('Diproses (1)'));
-      await tester.pump();
-
-      expect(find.text('Menunggu Persetujuan'), findsNothing);
-
-      await tester.tap(find.text('Batalkan'));
-      await tester.pump();
-
-      expect(find.text('Ajukan Pembatalan?'), findsOneWidget);
-      expect(
-        find.textContaining('stok'),
-        findsNothing,
-        reason: 'customer tidak perlu tahu soal pengembalian stok',
-      );
-
-      await tester.tap(find.text('Ya, Ajukan'));
-      for (var i = 0; i < 10; i++) {
-        await tester.pump(const Duration(milliseconds: 80));
-      }
-
-      expect(
-        find.textContaining('Menunggu persetujuan admin'),
-        findsWidgets,
-        reason: 'snackbar harus menampilkan pesan backend',
-      );
-      expect(find.text('Menunggu Persetujuan'), findsOneWidget);
-      expect(find.text('Batalkan'), findsNothing);
-
-      ApiClient.debugClientOverride = null;
-    },
-  );
-
-  testWidgets(
-    'kartu yang sudah diajukan: tombol sekunder nonaktif Menunggu Persetujuan',
+    'kartu Diproses: tidak bisa ajukan pembatalan dari tampilan pesanan',
     (tester) async {
       ignoreNetworkImageErrors();
       setupMocks(requested: true);
@@ -196,9 +176,10 @@ void main() {
       await tester.tap(find.text('Diproses (1)'));
       await tester.pump();
 
-      expect(find.text('Menunggu Persetujuan'), findsOneWidget);
+      // Tombol Batalkan tidak muncul sama sekali untuk Diproses
       expect(find.text('Batalkan'), findsNothing);
-      expect(find.text('Lihat Detail'), findsOneWidget);
+      expect(find.text('Menunggu Persetujuan'), findsNothing);
+      expect(find.text('Lihat Detail'), findsWidgets);
 
       ApiClient.debugClientOverride = null;
     },

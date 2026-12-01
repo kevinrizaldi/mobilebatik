@@ -19,7 +19,8 @@ class KatalogScreen extends StatefulWidget {
 class _KatalogScreenState extends State<KatalogScreen> {
   final TextEditingController _searchController = TextEditingController();
   String _selectedCategory = 'Semua';
-  String _selectedSort = 'Terpopuler';
+  String _selectedSort = 'Paling Sesuai';
+  String _selectedPriceRange = 'Semua Harga';
   List<String> _categories = [
     'Semua',
     'Baju Batik',
@@ -78,14 +79,52 @@ class _KatalogScreenState extends State<KatalogScreen> {
 
   List<Map<String, dynamic>> get _filteredProducts {
     var list = _selectedCategory == 'Semua'
-        ? _products
+        ? List<Map<String, dynamic>>.from(_products)
         : _products.where((p) => p['category'] == _selectedCategory).toList();
-    final q = _searchController.text.toLowerCase();
-    if (q.isNotEmpty) {
-      list = list
-          .where((p) => (p['name'] as String).toLowerCase().contains(q))
-          .toList();
+
+    if (_selectedPriceRange != 'Semua Harga') {
+      list = list.where((p) {
+        final price = (p['rawPrice'] is num)
+            ? (p['rawPrice'] as num).toDouble()
+            : double.tryParse('${p['rawPrice']}') ?? 0;
+        return switch (_selectedPriceRange) {
+          '< Rp 200.000' => price < 200000,
+          'Rp 200rb - Rp 400rb' => price >= 200000 && price <= 400000,
+          '> Rp 400.000' => price > 400000,
+          _ => true,
+        };
+      }).toList();
     }
+
+    final q = _searchController.text.trim().toLowerCase();
+    if (q.isNotEmpty) {
+      list = list.where((p) {
+        final name = (p['name']?.toString() ?? '').toLowerCase();
+        final cat = (p['category']?.toString() ?? '').toLowerCase();
+        return name.contains(q) || cat.contains(q);
+      }).toList();
+    }
+
+    if (_selectedSort == 'Rating Tertinggi') {
+      list.sort((a, b) {
+        final ra = double.tryParse('${a['rating']}') ?? 0;
+        final rb = double.tryParse('${b['rating']}') ?? 0;
+        return rb.compareTo(ra);
+      });
+    } else if (_selectedSort == 'Harga Terendah') {
+      list.sort((a, b) {
+        final pa = (a['rawPrice'] is num) ? (a['rawPrice'] as num) : 0;
+        final pb = (b['rawPrice'] is num) ? (b['rawPrice'] as num) : 0;
+        return pa.compareTo(pb);
+      });
+    } else if (_selectedSort == 'Harga Tertinggi') {
+      list.sort((a, b) {
+        final pa = (a['rawPrice'] is num) ? (a['rawPrice'] as num) : 0;
+        final pb = (b['rawPrice'] is num) ? (b['rawPrice'] as num) : 0;
+        return pb.compareTo(pa);
+      });
+    }
+
     return list;
   }
 
@@ -111,67 +150,140 @@ class _KatalogScreenState extends State<KatalogScreen> {
           r.spacingLg,
           r.spacingLg,
         ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Center(
-              child: Container(
-                width: 40,
-                height: 4,
-                decoration: BoxDecoration(
-                  color: AppTheme.borderLight,
-                  borderRadius: BorderRadius.circular(2),
-                ),
-              ),
-            ),
-            SizedBox(height: r.spacingMd),
-            Text(
-              'Urutkan',
-              style: GoogleFonts.outfit(
-                fontSize: r.fontLg,
-                fontWeight: FontWeight.w700,
-                color: AppTheme.textMain,
-              ),
-            ),
-            SizedBox(height: r.spacingSm),
-            ...[
-              'Terpopuler',
-              'Harga Terendah',
-              'Harga Tertinggi',
-              'Terbaru',
-            ].map(
-              (sort) => ListTile(
-                title: Text(
-                  sort,
-                  style: GoogleFonts.plusJakartaSans(
-                    fontSize: r.fontMd,
-                    fontWeight: _selectedSort == sort
-                        ? FontWeight.w600
-                        : FontWeight.w400,
-                    color: _selectedSort == sort
-                        ? AppTheme.terracotta
-                        : AppTheme.textMuted,
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Center(
+                child: Container(
+                  width: 40,
+                  height: 4,
+                  decoration: BoxDecoration(
+                    color: AppTheme.borderLight,
+                    borderRadius: BorderRadius.circular(2),
                   ),
                 ),
-                trailing: _selectedSort == sort
-                    ? Icon(
-                        Icons.check_rounded,
-                        color: AppTheme.terracotta,
-                        size: r.iconSm,
-                      )
-                    : null,
-                onTap: () {
-                  setState(() => _selectedSort = sort);
-                  Navigator.pop(ctx);
-                  _loadCatalog();
-                },
-                contentPadding: EdgeInsets.zero,
-                dense: true,
               ),
-            ),
-            SizedBox(height: r.spacingMd),
-          ],
+              SizedBox(height: r.spacingMd),
+              Row(
+                children: [
+                  Text(
+                    'Rentang Harga',
+                    style: GoogleFonts.outfit(
+                      fontSize: r.fontLg,
+                      fontWeight: FontWeight.w700,
+                      color: AppTheme.textMain,
+                    ),
+                  ),
+                  const Spacer(),
+                  if (_selectedPriceRange != 'Semua Harga' ||
+                      _selectedSort != 'Paling Sesuai')
+                    TextButton(
+                      onPressed: () {
+                        setState(() {
+                          _selectedPriceRange = 'Semua Harga';
+                          _selectedSort = 'Paling Sesuai';
+                        });
+                        Navigator.pop(ctx);
+                      },
+                      child: Text(
+                        'Reset',
+                        style: GoogleFonts.plusJakartaSans(
+                          fontSize: r.fontSm,
+                          fontWeight: FontWeight.w600,
+                          color: AppTheme.terracotta,
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+              SizedBox(height: r.spacingSm),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  'Semua Harga',
+                  '< Rp 200.000',
+                  'Rp 200rb - Rp 400rb',
+                  '> Rp 400.000',
+                ].map((range) {
+                  final active = _selectedPriceRange == range;
+                  return ChoiceChip(
+                    label: Text(
+                      range,
+                      style: GoogleFonts.plusJakartaSans(
+                        fontSize: r.fontSm,
+                        fontWeight: active ? FontWeight.w600 : FontWeight.w400,
+                        color: active ? Colors.white : AppTheme.textMain,
+                      ),
+                    ),
+                    selected: active,
+                    selectedColor: AppTheme.primaryBlack,
+                    backgroundColor: Colors.white,
+                    side: BorderSide(
+                      color: active
+                          ? AppTheme.primaryBlack
+                          : AppTheme.borderLight,
+                    ),
+                    onSelected: (_) {
+                      setState(() => _selectedPriceRange = range);
+                      Navigator.pop(ctx);
+                    },
+                  );
+                }).toList(),
+              ),
+              SizedBox(height: r.spacingMd),
+              Text(
+                'Urutkan',
+                style: GoogleFonts.outfit(
+                  fontSize: r.fontLg,
+                  fontWeight: FontWeight.w700,
+                  color: AppTheme.textMain,
+                ),
+              ),
+              SizedBox(height: r.spacingSm),
+              ...[
+                'Paling Sesuai',
+                'Harga Terendah',
+                'Harga Tertinggi',
+                'Rating Tertinggi',
+                'Terbaru',
+              ].map(
+                (sort) => ListTile(
+                  title: Text(
+                    sort,
+                    style: GoogleFonts.plusJakartaSans(
+                      fontSize: r.fontMd,
+                      fontWeight: _selectedSort == sort
+                          ? FontWeight.w600
+                          : FontWeight.w400,
+                      color: _selectedSort == sort
+                          ? AppTheme.terracotta
+                          : AppTheme.textMuted,
+                    ),
+                  ),
+                  trailing: _selectedSort == sort
+                      ? Icon(
+                          Icons.check_rounded,
+                          color: AppTheme.terracotta,
+                          size: r.iconSm,
+                        )
+                      : null,
+                  onTap: () {
+                    setState(() => _selectedSort = sort);
+                    Navigator.pop(ctx);
+                    if (sort != 'Rating Tertinggi') {
+                      _loadCatalog();
+                    }
+                  },
+                  contentPadding: EdgeInsets.zero,
+                  dense: true,
+                ),
+              ),
+              SizedBox(height: r.spacingMd),
+            ],
+          ),
         ),
       ),
     );
@@ -340,7 +452,9 @@ class _KatalogScreenState extends State<KatalogScreen> {
                       ),
                       SizedBox(width: r.spacingXs),
                       Text(
-                        _selectedSort,
+                        _selectedPriceRange == 'Semua Harga'
+                            ? _selectedSort
+                            : '$_selectedSort • $_selectedPriceRange',
                         style: GoogleFonts.plusJakartaSans(
                           fontSize: r.fontSm,
                           fontWeight: FontWeight.w600,
@@ -449,6 +563,8 @@ class _KatalogScreenState extends State<KatalogScreen> {
                           name: p['name']?.toString() ?? '',
                           price: p['price']?.toString() ?? 'Rp 0',
                           originalPrice: p['originalPrice']?.toString(),
+                          discountPercent:
+                              (p['discountPercent'] as num?)?.toInt() ?? 0,
                           rating: p['rating']?.toString() ?? '5.0',
                           sold: p['sold']?.toString() ?? '0',
                           imageUrl: p['imageUrl']?.toString() ?? '',
@@ -469,6 +585,7 @@ class _KatalogProductCard extends StatelessWidget {
   final String name;
   final String price;
   final String? originalPrice;
+  final int discountPercent;
   final String rating;
   final String sold;
   final String imageUrl;
@@ -479,6 +596,7 @@ class _KatalogProductCard extends StatelessWidget {
     required this.name,
     required this.price,
     this.originalPrice,
+    this.discountPercent = 0,
     required this.rating,
     required this.sold,
     required this.imageUrl,
@@ -547,7 +665,7 @@ class _KatalogProductCard extends StatelessWidget {
                     if (originalPrice != null)
                       Positioned(
                         top: 8,
-                        left: 8,
+                        right: 8,
                         child: Container(
                           padding: EdgeInsets.symmetric(
                             horizontal: r.spacingSm,
@@ -558,7 +676,9 @@ class _KatalogProductCard extends StatelessWidget {
                             borderRadius: BorderRadius.circular(5),
                           ),
                           child: Text(
-                            'PROMO',
+                            discountPercent > 0
+                                ? 'Diskon $discountPercent%'
+                                : 'PROMO',
                             style: GoogleFonts.plusJakartaSans(
                               fontSize: r.fontXs - 1,
                               fontWeight: FontWeight.w700,
@@ -596,10 +716,10 @@ class _KatalogProductCard extends StatelessWidget {
                         Flexible(
                           child: Text(
                             price,
-                            style: GoogleFonts.outfit(
+                            style: GoogleFonts.plusJakartaSans(
                               fontSize: r.fontLg - 1,
-                              fontWeight: FontWeight.w700,
-                              color: AppTheme.primaryDark,
+                              fontWeight: FontWeight.w800,
+                              color: AppTheme.textMain,
                             ),
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
@@ -614,6 +734,7 @@ class _KatalogProductCard extends StatelessWidget {
                                 fontSize: r.fontXs,
                                 color: AppTheme.textSubtle,
                                 decoration: TextDecoration.lineThrough,
+                                decorationColor: AppTheme.textSubtle,
                               ),
                               overflow: TextOverflow.ellipsis,
                             ),
