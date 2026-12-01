@@ -14,34 +14,21 @@ class BatikHeaderLogo extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final isLandscape = MediaQuery.of(context).orientation == Orientation.landscape ||
+    final isLandscape =
+        MediaQuery.of(context).orientation == Orientation.landscape ||
         MediaQuery.of(context).size.height < 600;
     final isCompact = compact || isLandscape;
 
-    final boxSize = isCompact ? 42.0 : 56.0;
+    final logoHeight = isCompact ? 42.0 : 54.0;
     final fontSize = isCompact ? 18.0 : 22.0;
 
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        // Geometric Emblem Icon Box
-        Container(
-          width: boxSize,
-          height: boxSize,
-          decoration: BoxDecoration(
-            color: AppTheme.primaryDark,
-            borderRadius: BorderRadius.circular(isCompact ? 12 : 16),
-            boxShadow: [
-              BoxShadow(
-                color: AppTheme.primaryDark.withOpacity(0.18),
-                blurRadius: isCompact ? 10 : 16,
-                offset: Offset(0, isCompact ? 4 : 6),
-              ),
-            ],
-          ),
-          child: CustomPaint(
-            painter: _BatikMotifPainter(isCompact: isCompact),
-          ),
+        Image.asset(
+          'assets/images/logo_mark.png',
+          height: logoHeight,
+          fit: BoxFit.contain,
         ),
         SizedBox(height: isCompact ? 6 : 12),
         // Brand Title & Atelier Subtitle
@@ -60,7 +47,7 @@ class BatikHeaderLogo extends StatelessWidget {
             Container(
               width: isCompact ? 12 : 16,
               height: 1,
-              color: AppTheme.terracotta.withOpacity(0.5),
+              color: AppTheme.terracotta.withValues(alpha: 0.5),
             ),
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 8.0),
@@ -77,7 +64,7 @@ class BatikHeaderLogo extends StatelessWidget {
             Container(
               width: isCompact ? 12 : 16,
               height: 1,
-              color: AppTheme.terracotta.withOpacity(0.5),
+              color: AppTheme.terracotta.withValues(alpha: 0.5),
             ),
           ],
         ),
@@ -86,45 +73,64 @@ class BatikHeaderLogo extends StatelessWidget {
   }
 }
 
-class _BatikMotifPainter extends CustomPainter {
-  final bool isCompact;
-  _BatikMotifPainter({this.isCompact = false});
+/// Reusable brand logo + title row for mobile AppBars.
+class BatikAppBarLogo extends StatelessWidget {
+  final String title;
+  final String subtitle;
+  final double? titleFontSize;
+  final FontWeight titleFontWeight;
+  final double? subtitleFontSize;
+  final double? subtitleLetterSpacing;
+  final double spacing;
+  final double logoHeight;
+
+  const BatikAppBarLogo({
+    super.key,
+    this.title = 'Hamzah Style',
+    this.subtitle = 'Official Store',
+    this.titleFontSize,
+    this.titleFontWeight = FontWeight.w700,
+    this.subtitleFontSize,
+    this.subtitleLetterSpacing,
+    this.spacing = 9,
+    this.logoHeight = 28,
+  });
 
   @override
-  void paint(Canvas canvas, Size size) {
-    final paint = Paint()
-      ..color = AppTheme.terracottaLight
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = isCompact ? 1.5 : 2.0;
-
-    final center = Offset(size.width / 2, size.height / 2);
-    final offsetVal = isCompact ? 11.0 : 16.0;
-
-    // Diamond Motif
-    final path = Path()
-      ..moveTo(center.dx, center.dy - offsetVal)
-      ..lineTo(center.dx + offsetVal, center.dy)
-      ..lineTo(center.dx, center.dy + offsetVal)
-      ..lineTo(center.dx - offsetVal, center.dy)
-      ..close();
-    canvas.drawPath(path, paint);
-
-    // Inner Symmetric Cross Dots
-    final fillPaint = Paint()
-      ..color = AppTheme.terracotta
-      ..style = PaintingStyle.fill;
-
-    final dotRadius = isCompact ? 2.5 : 3.5;
-    final outerDotRadius = isCompact ? 1.0 : 1.5;
-    final dotOffset = isCompact ? 5.5 : 8.0;
-
-    canvas.drawCircle(center, dotRadius, fillPaint);
-    canvas.drawCircle(Offset(center.dx - dotOffset, center.dy - dotOffset), outerDotRadius, fillPaint);
-    canvas.drawCircle(Offset(center.dx + dotOffset, center.dy - dotOffset), outerDotRadius, fillPaint);
-    canvas.drawCircle(Offset(center.dx - dotOffset, center.dy + dotOffset), outerDotRadius, fillPaint);
-    canvas.drawCircle(Offset(center.dx + dotOffset, center.dy + dotOffset), outerDotRadius, fillPaint);
+  Widget build(BuildContext context) {
+    return Row(
+      children: [
+        Image.asset(
+          'assets/images/logo_mark.png',
+          height: logoHeight,
+          fit: BoxFit.contain,
+        ),
+        SizedBox(width: spacing),
+        Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              title,
+              style: GoogleFonts.plusJakartaSans(
+                fontSize: titleFontSize ?? 14,
+                fontWeight: titleFontWeight,
+                color: AppTheme.textMain,
+                height: 1.1,
+              ),
+            ),
+            Text(
+              subtitle,
+              style: GoogleFonts.plusJakartaSans(
+                fontSize: subtitleFontSize ?? 10,
+                fontWeight: FontWeight.w500,
+                color: AppTheme.textSubtle,
+                letterSpacing: subtitleLetterSpacing,
+              ),
+            ),
+          ],
+        ),
+      ],
+    );
   }
-
-  @override
-  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
 }

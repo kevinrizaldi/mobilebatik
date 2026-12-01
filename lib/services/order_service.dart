@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'api_client.dart';
 
 class OrderService {
@@ -40,26 +42,54 @@ class OrderService {
         if (notes != null && notes.trim().isNotEmpty) 'notes': notes.trim(),
         if (cartItemIds != null && cartItemIds.isNotEmpty)
           'cart_item_ids': cartItemIds,
-        if (directItems != null && directItems.isNotEmpty)
-          'items': directItems,
+        if (directItems != null && directItems.isNotEmpty) 'items': directItems,
       },
     );
   }
 
-  Future<void> submitReview({
+  Future<Map<String, dynamic>> submitReview({
     required int orderId,
     int? productId,
     required int rating,
     required String comment,
+    List<String> tags = const [],
+    List<Uint8List> photos = const [],
   }) async {
-    await ApiClient.instance.post(
+    final fields = <String, dynamic>{
+      'rating': rating,
+      'comment': comment.trim(),
+      'product_id': ?productId,
+      if (tags.isNotEmpty) 'tags': tags,
+    };
+    if (photos.isEmpty) {
+      return ApiClient.instance.post(
+        '/orders/$orderId/reviews',
+        body: fields,
+      );
+    }
+    final stringFields = <String, String>{
+      'rating': '$rating',
+      'comment': comment.trim(),
+      if (productId != null) 'product_id': '$productId',
+    };
+    for (var i = 0; i < tags.length; i++) {
+      stringFields['tags[$i]'] = tags[i];
+    }
+    return ApiClient.instance.postMultipart(
       '/orders/$orderId/reviews',
-      body: {
-        'product_id': ?productId,
-        'rating': rating,
-        'comment': comment.trim(),
-      },
+      fields: stringFields,
+      files: [
+        for (var i = 0; i < photos.length; i++)
+          (filename: 'photo_$i.jpg', bytes: photos[i]),
+      ],
     );
   }
-}
 
+  Future<Map<String, dynamic>> confirmReceived(int orderId) {
+    return ApiClient.instance.post('/orders/$orderId/confirm');
+  }
+
+  Future<Map<String, dynamic>> cancelOrder(int orderId) {
+    return ApiClient.instance.post('/orders/$orderId/cancel');
+  }
+}

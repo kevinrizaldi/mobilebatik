@@ -1,10 +1,26 @@
+import 'package:flutter/foundation.dart';
+import 'package:google_sign_in/google_sign_in.dart';
+
+import '../data/cart_store.dart';
 import '../data/profile_store.dart';
 import 'api_client.dart';
+import 'api_config.dart';
+import 'fcm_service.dart';
 
 class AuthService {
   AuthService._();
-
   static final AuthService instance = AuthService._();
+
+  static final GoogleSignIn _googleSignIn = GoogleSignIn.instance;
+
+  Future<void>? _googleInitFuture;
+
+  Future<void> _ensureGoogleInitialized() {
+    return _googleInitFuture ??= _googleSignIn.initialize(
+      clientId: kIsWeb ? ApiConfig.googleServerClientId : null,
+      serverClientId: ApiConfig.googleServerClientId,
+    );
+  }
 
   Future<Map<String, dynamic>> login({
     required String email,
@@ -16,12 +32,18 @@ class AuthService {
       body: {'email': email.trim(), 'password': password},
     );
 
-    final token = res['token'] as String?;
+    final data = res['data'] is Map<String, dynamic>
+        ? res['data'] as Map<String, dynamic>
+        : null;
+
+    final token = (data?['token'] ?? res['token'])?.toString();
     if (token != null && token.isNotEmpty) {
       await ApiClient.instance.setToken(token);
+      CartStore.instance.syncFromServer();
+      FcmService.instance.syncTokenWithBackend();
     }
 
-    final user = res['user'];
+    final user = data?['user'] ?? res['user'];
     if (user is Map<String, dynamic>) {
       ProfileStore.instance.setFromUserJson(user);
     }
@@ -74,12 +96,118 @@ class AuthService {
       },
     );
 
-    final token = res['token'] as String?;
+    final data = res['data'] is Map<String, dynamic>
+        ? res['data'] as Map<String, dynamic>
+        : null;
+
+    final token = (data?['token'] ?? res['token'])?.toString();
     if (token != null && token.isNotEmpty) {
       await ApiClient.instance.setToken(token);
+      CartStore.instance.syncFromServer();
+      FcmService.instance.syncTokenWithBackend();
     }
 
-    final user = res['user'];
+    final user = data?['user'] ?? res['user'];
+    if (user is Map<String, dynamic>) {
+      ProfileStore.instance.setFromUserJson(user);
+    }
+
+    return res;
+  }
+
+  Future<Map<String, dynamic>> verifyRegisterOtp({
+    required String email,
+    required String otp,
+  }) async {
+    final res = await ApiClient.instance.post(
+      '/register/verify-otp',
+      auth: false,
+      body: {
+        'email': email.trim(),
+        'otp': otp.trim(),
+      },
+    );
+
+    final data = res['data'] is Map<String, dynamic>
+        ? res['data'] as Map<String, dynamic>
+        : null;
+
+    final token = (data?['token'] ?? res['token'])?.toString();
+    if (token != null && token.isNotEmpty) {
+      await ApiClient.instance.setToken(token);
+      CartStore.instance.syncFromServer();
+      FcmService.instance.syncTokenWithBackend();
+    }
+
+    final user = data?['user'] ?? res['user'];
+    if (user is Map<String, dynamic>) {
+      ProfileStore.instance.setFromUserJson(user);
+    }
+
+    return res;
+  }
+
+  Future<Map<String, dynamic>> resendRegisterOtp({
+    required String email,
+  }) async {
+    return await ApiClient.instance.post(
+      '/register/resend-otp',
+      auth: false,
+      body: {
+        'email': email.trim(),
+      },
+    );
+  }
+
+  Future<Map<String, dynamic>> loginWithGoogle() async {
+    await _ensureGoogleInitialized();
+
+    final GoogleSignInAccount googleUser;
+    try {
+      googleUser = await _googleSignIn.authenticate(
+        scopeHint: ['email', 'profile'],
+      );
+    } on GoogleSignInException catch (e) {
+      debugPrint(
+        'GoogleSignInException: code=${e.code.name} '
+        'description=${e.description ?? '-'}',
+      );
+      throw ApiException(
+        e.code == GoogleSignInExceptionCode.canceled
+            ? 'Login dengan Google dibatalkan.'
+            : 'Gagal memulai login dengan Google. ${e.description ?? ''}'
+                  .trim(),
+      );
+    } catch (e) {
+      debugPrint('GoogleSignIn unexpected: ${e.runtimeType}: $e');
+      throw ApiException(
+        'Gagal memulai login dengan Google. Silakan coba lagi.',
+      );
+    }
+
+    final String? idToken = googleUser.authentication.idToken;
+    if (idToken == null || idToken.isEmpty) {
+      throw ApiException('Token Google tidak tersedia. Silakan coba lagi.');
+    }
+
+    final res = await ApiClient.instance.post(
+      '/auth/google',
+      auth: false,
+      body: {'id_token': idToken},
+    );
+
+    final data = res['data'] is Map<String, dynamic>
+        ? res['data'] as Map<String, dynamic>
+        : null;
+
+    final token = (data?['token'] ?? res['token'])?.toString();
+    if (token != null && token.isNotEmpty) {
+      await ApiClient.instance.setToken(token);
+      CartStore.instance.syncFromServer();
+      FcmService.instance.syncTokenWithBackend();
+    }
+
+    final user = data?['user'] ?? res['user'];
     if (user is Map<String, dynamic>) {
       ProfileStore.instance.setFromUserJson(user);
     }
@@ -91,13 +219,31 @@ class AuthService {
     final token = await ApiClient.instance.getToken();
     if (token == null || token.isEmpty) return null;
 
-    final res = await ApiClient.instance.get('/user');
-    final user = res['user'];
+    final res = await ApiClient.instance.get('/me');
+    final data = res['data'] is Map<String, dynamic>
+        ? res['data'] as Map<String, dynamic>
+        : null;
+    final user = data?['user'] ?? res['user'];
     if (user is Map<String, dynamic>) {
       ProfileStore.instance.setFromUserJson(user);
       return user;
     }
     return null;
+  }
+
+  /// Validasi sesi tersimpan saat startup (design doc 2026-11-13):
+  /// token valid → profil terisi user asli, tetap login;
+  /// token dicabut server (401) → ApiClient sudah menghapus token, router
+  /// membuka /home (mode tamu); error koneksi → token dipertahankan, tetap login.
+  Future<void> restoreSession() async {
+    final token = await ApiClient.instance.getToken();
+    if (token == null || token.isEmpty) return;
+    try {
+      await fetchCurrentUser();
+    } on ApiException {
+      // 401: token sudah dibersihkan di ApiClient._send;
+      // error koneksi lain: token tetap tersimpan.
+    }
   }
 
   Future<void> logout() async {
@@ -110,6 +256,8 @@ class AuthService {
       // Tetap hapus token lokal meskipun request logout gagal.
     } finally {
       await ApiClient.instance.setToken(null);
+      ProfileStore.instance.clearUserData();
+      CartStore.instance.clear();
     }
   }
 }

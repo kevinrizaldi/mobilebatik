@@ -47,10 +47,7 @@ class ProductService {
     final rawList = res['data'];
     if (rawList is! List) return [];
 
-    return rawList
-        .whereType<Map<String, dynamic>>()
-        .map(toUiProduct)
-        .toList();
+    return rawList.whereType<Map<String, dynamic>>().map(toUiProduct).toList();
   }
 
   Future<Map<String, dynamic>> fetchProductDetail(int id) async {
@@ -60,6 +57,24 @@ class ProductService {
       return toUiProduct(data);
     }
     return {};
+  }
+
+  /// Kategori produk sebagai string nama untuk layar.
+  /// API kanonik mengirim `category` sebagai objek `{id, name}`;
+  /// bentuk legacy string dan `category_name` tetap ditangani sebagai fallback.
+  String _categoryName(Map<String, dynamic> raw) {
+    final category = raw['category'];
+    if (category is Map) {
+      final name = category['name']?.toString() ?? '';
+      if (name.isNotEmpty) return name;
+    } else if (category is String && category.isNotEmpty) {
+      return category;
+    }
+
+    final legacyName = raw['category_name']?.toString() ?? '';
+    if (legacyName.isNotEmpty) return legacyName;
+
+    return 'Batik';
   }
 
   /// Menyamakan format JSON Laravel ke map yang dipakai layar Flutter.
@@ -72,11 +87,21 @@ class ProductService {
         ? (raw['rating'] as num).toDouble()
         : double.tryParse(raw['rating']?.toString() ?? '0') ?? 0;
 
+    final rawSold = raw['terjual'] ?? raw['sold'] ?? raw['reviews_count'] ?? 0;
+    final soldCount = (rawSold is num)
+        ? rawSold.toInt()
+        : int.tryParse(rawSold.toString()) ?? 0;
+
+    final rawReviewsCount = raw['reviews_count'] ?? raw['review_count'] ?? 0;
+    final reviewsCount = (rawReviewsCount is num)
+        ? rawReviewsCount.toInt()
+        : int.tryParse(rawReviewsCount.toString()) ?? 0;
+
     return {
       'id': raw['id'],
       'sku': raw['sku'],
       'name': raw['name']?.toString() ?? 'Produk Batik',
-      'category': raw['category']?.toString() ?? 'Batik',
+      'category': _categoryName(raw),
       'price': ApiConfig.formatRupiah(numPrice),
       'rawPrice': numPrice,
       'stock': raw['stock'] ?? 0,
@@ -84,13 +109,22 @@ class ProductService {
       'description': raw['description']?.toString() ?? '',
       'material': raw['material']?.toString() ?? '',
       'size': raw['size']?.toString() ?? '',
+      'sizeGuide': raw['panduan_ukuran']?.toString() ?? '',
       'sizeStock': raw['size_stock'] is Map ? raw['size_stock'] : {},
       'rating': ratingVal > 0 ? ratingVal.toStringAsFixed(1) : '5.0',
-      'sold': (raw['reviews_count'] ?? 0).toString(),
+      'sold': soldCount.toString(),
+      'terjual': soldCount,
+      'reviewsCount': reviewsCount,
+      'isFeatured': raw['is_featured'] == true,
       'imageUrl': raw['image_url']?.toString() ?? '',
       'otherImages': raw['other_images'] is List ? raw['other_images'] : [],
       'reviews': raw['reviews'] is List ? raw['reviews'] : [],
+      'relatedProducts': raw['related_products'] is List
+          ? (raw['related_products'] as List)
+              .whereType<Map<String, dynamic>>()
+              .map(toUiProduct)
+              .toList()
+          : <Map<String, dynamic>>[],
     };
   }
 }
-

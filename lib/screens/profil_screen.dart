@@ -1,12 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
-import 'package:image_picker/image_picker.dart';
 import '../data/profile_store.dart';
 import '../services/auth_service.dart';
 import '../theme/app_theme.dart';
 import '../utils/responsive.dart';
+import '../widgets/batik_header_logo.dart';
 import '../widgets/bottom_nav_bar.dart';
+import '../widgets/notification_button.dart';
 
 class ProfilScreen extends StatefulWidget {
   const ProfilScreen({super.key});
@@ -21,6 +22,7 @@ class _ProfilScreenState extends State<ProfilScreen> {
     super.initState();
     AuthService.instance.fetchCurrentUser().catchError((_) => null);
     ProfileStore.instance.syncAddressesFromServer();
+    ProfileStore.instance.syncOrdersCountFromServer();
   }
 
   @override
@@ -58,29 +60,10 @@ class _ProfilScreenState extends State<ProfilScreen> {
                   icon: Icons.shopping_bag_outlined,
                   title: 'Pesanan Saya',
                   subtitle: 'Lihat status dan riwayat pesanan',
-                  trailing: '1 Aktif',
+                  trailing: '${profile.activeOrdersCount} Aktif',
                   onTap: () => context.go('/pesanan'),
                 ),
-                _ProfileMenuRow(
-                  icon: Icons.rate_review_outlined,
-                  title: 'Ulasan Saya',
-                  subtitle: 'Produk yang sudah Anda ulas',
-                  trailing: '${profile.reviews.length} Ulasan',
-                  onTap: () => context.push('/profil/ulasan-saya'),
-                ),
               ],
-            ),
-            const SizedBox(height: 14),
-            Container(
-              decoration: BoxDecoration(
-                color: AppTheme.bgCard,
-                borderRadius: BorderRadius.circular(10),
-              ),
-              child: _ProfileMenuRow(
-                icon: Icons.tune_rounded,
-                title: 'Pengaturan Aplikasi',
-                onTap: () => _showNotice(context, 'Pengaturan Aplikasi'),
-              ),
             ),
             const SizedBox(height: 18),
             SizedBox(
@@ -88,7 +71,7 @@ class _ProfilScreenState extends State<ProfilScreen> {
               child: TextButton.icon(
                 onPressed: () async {
                   await AuthService.instance.logout();
-                  if (context.mounted) context.go('/login');
+                  if (context.mounted) context.go('/home');
                 },
                 icon: const Icon(Icons.logout_rounded, size: 16),
                 label: Text(
@@ -120,99 +103,26 @@ class _ProfilScreenState extends State<ProfilScreen> {
       surfaceTintColor: Colors.transparent,
       automaticallyImplyLeading: false,
       titleSpacing: r.pagePaddingH,
-      title: Row(
-        children: [
-          Container(
-            width: 36,
-            height: 36,
-            decoration: BoxDecoration(
-              color: AppTheme.primaryDark,
-              borderRadius: BorderRadius.circular(7),
-            ),
-            alignment: Alignment.center,
-            child: Text(
-              'HS',
-              style: GoogleFonts.outfit(
-                color: Colors.white,
-                fontWeight: FontWeight.w700,
-                fontSize: 14,
-              ),
-            ),
-          ),
-          const SizedBox(width: 9),
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(
-                'HAMZAH',
-                style: GoogleFonts.plusJakartaSans(
-                  fontSize: 13,
-                  fontWeight: FontWeight.w800,
-                  color: AppTheme.textMain,
-                  height: 1.1,
-                ),
-              ),
-              Text(
-                'OFFICIAL',
-                style: GoogleFonts.plusJakartaSans(
-                  fontSize: 9,
-                  fontWeight: FontWeight.w500,
-                  color: AppTheme.textSubtle,
-                  letterSpacing: 0.5,
-                ),
-              ),
-            ],
-          ),
-          const Spacer(),
-          Text(
-            'Profil',
-            style: GoogleFonts.plusJakartaSans(
-              fontSize: r.fontMd,
-              fontWeight: FontWeight.w600,
-              color: AppTheme.textMain,
-            ),
-          ),
-          const SizedBox(width: 9),
-          CircleAvatar(
-            radius: 16,
-            backgroundColor: AppTheme.primaryBlack,
-            child: Icon(
-              Icons.person_outline_rounded,
-              color: Colors.white,
-              size: r.iconSm,
-            ),
-          ),
-        ],
+      title: const BatikAppBarLogo(
+        title: 'HAMZAH',
+        subtitle: 'OFFICIAL',
+        titleFontSize: 13,
+        titleFontWeight: FontWeight.w800,
+        subtitleFontSize: 9,
+        subtitleLetterSpacing: 0.5,
       ),
-    );
-  }
-
-  static void _showNotice(BuildContext context, String text) {
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(
-        SnackBar(
-          content: Text('$text akan tersedia berikutnya.'),
-          behavior: SnackBarBehavior.floating,
+      actions: [
+        NotificationButton(
+          padding: EdgeInsets.only(right: r.pagePaddingH),
         ),
-      );
+      ],
+    );
   }
 }
 
 class _ProfileCard extends StatelessWidget {
   final ProfileStore profile;
   const _ProfileCard({required this.profile});
-
-  Future<void> _pickPhoto(BuildContext context) async {
-    final photo = await ImagePicker().pickImage(
-      source: ImageSource.gallery,
-      imageQuality: 85,
-      maxWidth: 1000,
-    );
-    if (photo == null) return;
-    profile.setPhoto(await photo.readAsBytes());
-  }
 
   @override
   Widget build(BuildContext context) {
@@ -223,113 +133,60 @@ class _ProfileCard extends StatelessWidget {
         borderRadius: BorderRadius.circular(10),
         border: Border.all(color: AppTheme.borderLight.withValues(alpha: 0.65)),
       ),
-      child: Column(
+      child: Row(
         children: [
-          Row(
-            children: [
-              Stack(
-                clipBehavior: Clip.none,
-                children: [
-                  CircleAvatar(
-                    radius: 28,
-                    backgroundColor: AppTheme.primaryDark,
-                    foregroundImage: profile.photoBytes == null
-                        ? null
-                        : MemoryImage(profile.photoBytes!),
-                    child: profile.photoBytes == null
-                        ? Text(
-                            _initials(profile.name),
-                            style: GoogleFonts.outfit(
-                              fontSize: 17,
-                              fontWeight: FontWeight.w600,
-                              color: Colors.white,
-                            ),
-                          )
-                        : null,
+          CircleAvatar(
+            radius: 28,
+            backgroundColor: AppTheme.primaryDark,
+            child: Text(
+              _initials(profile.name),
+              style: GoogleFonts.outfit(
+                fontSize: 18,
+                fontWeight: FontWeight.w700,
+                color: Colors.white,
+                letterSpacing: 0.5,
+              ),
+            ),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  profile.name,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: GoogleFonts.plusJakartaSans(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w700,
+                    color: AppTheme.textMain,
                   ),
-                  Positioned(
-                    right: -2,
-                    bottom: -1,
-                    child: InkWell(
-                      onTap: () => _pickPhoto(context),
-                      borderRadius: BorderRadius.circular(20),
-                      child: Container(
-                        width: 20,
-                        height: 20,
-                        decoration: BoxDecoration(
-                          color: AppTheme.primaryBlack,
-                          shape: BoxShape.circle,
-                          border: Border.all(color: Colors.white, width: 1.5),
-                        ),
-                        child: const Icon(
-                          Icons.camera_alt_outlined,
-                          size: 11,
-                          color: Colors.white,
-                        ),
-                      ),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  profile.email,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: GoogleFonts.plusJakartaSans(
+                    fontSize: 10,
+                    color: AppTheme.textSubtle,
+                  ),
+                ),
+                if (profile.phone.isNotEmpty) ...[
+                  const SizedBox(height: 4),
+                  Text(
+                    profile.phone,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: GoogleFonts.plusJakartaSans(
+                      fontSize: 10,
+                      color: AppTheme.textMuted,
                     ),
                   ),
                 ],
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      profile.name,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: GoogleFonts.plusJakartaSans(
-                        fontSize: 15,
-                        fontWeight: FontWeight.w700,
-                        color: AppTheme.textMain,
-                      ),
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      profile.email,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: GoogleFonts.plusJakartaSans(
-                        fontSize: 10,
-                        color: AppTheme.textSubtle,
-                      ),
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      profile.phone,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: GoogleFonts.plusJakartaSans(
-                        fontSize: 10,
-                        color: AppTheme.textMuted,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 11),
-          Row(
-            children: [
-              Expanded(
-                child: _ProfileButton(
-                  icon: Icons.edit_outlined,
-                  label: 'Edit Profil',
-                  onPressed: () => context.push('/profil/edit'),
-                ),
-              ),
-              const SizedBox(width: 7),
-              Expanded(
-                child: _ProfileButton(
-                  icon: Icons.location_on_outlined,
-                  label: 'Kelola Alamat',
-                  onPressed: () => context.push('/profil/daftar-alamat'),
-                ),
-              ),
-            ],
+              ],
+            ),
           ),
         ],
       ),
@@ -337,37 +194,11 @@ class _ProfileCard extends StatelessWidget {
   }
 
   String _initials(String name) {
-    final parts = name.trim().split(RegExp(r'\s+'));
-    return parts.take(2).map((part) => part[0]).join().toUpperCase();
-  }
-}
-
-class _ProfileButton extends StatelessWidget {
-  final IconData icon;
-  final String label;
-  final VoidCallback onPressed;
-  const _ProfileButton({
-    required this.icon,
-    required this.label,
-    required this.onPressed,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return SizedBox(
-      height: 34,
-      child: TextButton.icon(
-        onPressed: onPressed,
-        icon: Icon(icon, size: 13),
-        label: Text(label, style: GoogleFonts.plusJakartaSans(fontSize: 10)),
-        style: TextButton.styleFrom(
-          foregroundColor: AppTheme.textMain,
-          backgroundColor: AppTheme.terracottaLight,
-          padding: const EdgeInsets.symmetric(horizontal: 5),
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(7)),
-        ),
-      ),
-    );
+    final clean = name.trim();
+    if (clean.isEmpty) return 'P';
+    final parts = clean.split(RegExp(r'\s+'));
+    final chars = parts.where((p) => p.isNotEmpty).take(2).map((part) => part[0]).join().toUpperCase();
+    return chars.isNotEmpty ? chars : 'P';
   }
 }
 

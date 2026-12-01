@@ -9,10 +9,14 @@ import '../widgets/batik_header_logo.dart';
 import '../widgets/custom_text_field.dart';
 
 class ResetPasswordScreen extends StatefulWidget {
-  const ResetPasswordScreen({super.key, this.email, this.token});
+  final String token;
+  final String email;
 
-  final String? email;
-  final String? token;
+  const ResetPasswordScreen({
+    super.key,
+    required this.token,
+    required this.email,
+  });
 
   @override
   State<ResetPasswordScreen> createState() => _ResetPasswordScreenState();
@@ -28,50 +32,38 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
   bool _isLoading = false;
 
   void _handleResetPassword() async {
-    if (_formKey.currentState!.validate()) {
-      final queryParameters = GoRouterState.of(context).uri.queryParameters;
-      final email = widget.email ?? queryParameters['email'];
-      final token = widget.token ?? queryParameters['token'];
-      if (email == null || email.isEmpty || token == null || token.isEmpty) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Tautan reset password tidak valid.')),
-        );
-        return;
-      }
+    if (!_formKey.currentState!.validate()) return;
 
-      setState(() => _isLoading = true);
-      try {
-        await AuthService.instance.resetPassword(
-          email: email,
-          token: token,
-          password: _newPasswordController.text,
-          passwordConfirmation: _confirmPasswordController.text,
-        );
-        if (!mounted) return;
+    setState(() => _isLoading = true);
 
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-              'Kata sandi Anda berhasil diperbarui! Silakan masuk kembali.',
-              style: GoogleFonts.plusJakartaSans(color: Colors.white),
-            ),
-            backgroundColor: AppTheme.successGreen,
-            behavior: SnackBarBehavior.floating,
+    try {
+      await AuthService.instance.resetPassword(
+        email: widget.email,
+        token: widget.token,
+        password: _newPasswordController.text,
+        passwordConfirmation: _confirmPasswordController.text,
+      );
+
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            'Kata sandi Anda berhasil diperbarui! Silakan masuk kembali.',
+            style: GoogleFonts.plusJakartaSans(color: Colors.white),
           ),
-        );
+          backgroundColor: AppTheme.successGreen,
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
 
-        context.go('/login');
-      } on ApiException catch (e) {
-        if (!mounted) return;
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(e.message),
-            backgroundColor: AppTheme.errorRed,
-          ),
-        );
-      } finally {
-        if (mounted) setState(() => _isLoading = false);
-      }
+      context.go('/login');
+    } on ApiException catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(e.message), backgroundColor: AppTheme.errorRed),
+      );
+    } finally {
+      if (mounted) setState(() => _isLoading = false);
     }
   }
 
@@ -93,7 +85,7 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
         leading: IconButton(
           icon: Icon(Icons.arrow_back_ios_new_rounded, size: r.iconSm),
           color: AppTheme.primaryDark,
-          onPressed: () => context.pop(),
+          onPressed: () => context.go('/login'),
         ),
       ),
       body: SafeArea(
@@ -121,7 +113,7 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
                       borderRadius: BorderRadius.circular(16),
                       boxShadow: [
                         BoxShadow(
-                          color: Colors.black.withOpacity(0.04),
+                          color: Colors.black.withValues(alpha: 0.04),
                           blurRadius: 20,
                           offset: const Offset(0, 8),
                         ),
@@ -134,7 +126,7 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
                           Text(
-                            'Buat Password Baru',
+                            'Buat Sandi Baru',
                             style: GoogleFonts.outfit(
                               fontSize: 22,
                               fontWeight: FontWeight.w700,
@@ -143,14 +135,50 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
                           ),
                           const SizedBox(height: 6),
                           Text(
-                            'Silakan buat kombinasi kata sandi baru yang kuat untuk melindungi akun dan riwayat pesanan Anda.',
+                            'Kode OTP berhasil diverifikasi. Silakan buat kata sandi baru yang kuat untuk mengamankan akun Anda.',
                             style: GoogleFonts.plusJakartaSans(
                               fontSize: 13,
                               color: AppTheme.textMuted,
                               height: 1.4,
                             ),
                           ),
-                          const SizedBox(height: 24),
+                          const SizedBox(height: 8),
+
+                          // Info email yang di-reset
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 12,
+                              vertical: 8,
+                            ),
+                            decoration: BoxDecoration(
+                              color: AppTheme.terracottaLight,
+                              borderRadius: BorderRadius.circular(8),
+                              border: Border.all(
+                                color: AppTheme.terracottaBorder,
+                              ),
+                            ),
+                            child: Row(
+                              children: [
+                                const Icon(
+                                  Icons.person_outline_rounded,
+                                  size: 15,
+                                  color: AppTheme.terracotta,
+                                ),
+                                const SizedBox(width: 8),
+                                Expanded(
+                                  child: Text(
+                                    widget.email,
+                                    style: GoogleFonts.plusJakartaSans(
+                                      fontSize: 12,
+                                      color: AppTheme.primaryDark,
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          const SizedBox(height: 20),
 
                           // New Password Field
                           CustomTextField(
@@ -241,7 +269,7 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
                                 : Row(
                                     mainAxisAlignment: MainAxisAlignment.center,
                                     children: const [
-                                      Text('Simpan Password Baru'),
+                                      Text('Simpan Kata Sandi Baru'),
                                       SizedBox(width: 8),
                                       Icon(Icons.shield_outlined, size: 18),
                                     ],

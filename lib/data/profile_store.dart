@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 import '../services/api_client.dart';
+import '../services/order_service.dart';
 import '../services/profile_service.dart';
 
 class ProfileAddress {
@@ -8,6 +9,16 @@ class ProfileAddress {
   String recipient;
   String phone;
   String address;
+  String? detailLainnya;
+  String? province;
+  int? provinceId;
+  String? city;
+  int? cityId;
+  String? district;
+  int? districtId;
+  String? postalCode;
+  double? latitude;
+  double? longitude;
   bool isPrimary;
 
   ProfileAddress({
@@ -16,8 +27,62 @@ class ProfileAddress {
     required this.recipient,
     required this.phone,
     required this.address,
+    this.detailLainnya,
+    this.province,
+    this.provinceId,
+    this.city,
+    this.cityId,
+    this.district,
+    this.districtId,
+    this.postalCode,
+    this.latitude,
+    this.longitude,
     this.isPrimary = false,
   });
+
+  /// Format alamat lengkap sesuai website Laravel:
+  /// Alamat jalan, Kec. [Kecamatan], [Kota], [Provinsi] [Kode Pos]
+  String get displayAddress {
+    final parts = <String>[];
+    if (address.trim().isNotEmpty) {
+      parts.add(address.trim());
+    }
+    if (detailLainnya != null && detailLainnya!.trim().isNotEmpty) {
+      parts.add('(${detailLainnya!.trim()})');
+    }
+    if (district != null &&
+        district!.trim().isNotEmpty &&
+        !address.toLowerCase().contains(district!.toLowerCase())) {
+      parts.add('Kec. ${district!.trim()}');
+    }
+    if (city != null &&
+        city!.trim().isNotEmpty &&
+        !address.toLowerCase().contains(city!.toLowerCase())) {
+      parts.add(city!.trim());
+    }
+    if (province != null &&
+        province!.trim().isNotEmpty &&
+        !address.toLowerCase().contains(province!.toLowerCase())) {
+      parts.add(province!.trim());
+    }
+    final combined = parts.join(', ');
+    if (postalCode != null &&
+        postalCode!.trim().isNotEmpty &&
+        !combined.contains(postalCode!.trim())) {
+      return '$combined ${postalCode!.trim()}';
+    }
+    return combined.isNotEmpty ? combined : address;
+  }
+
+  /// Ringkasan wilayah: "Provinsi, Kota, Kecamatan, Kode Pos"
+  String get regionSummary {
+    final parts = <String>[];
+    if (province != null && province!.isNotEmpty) parts.add(province!);
+    if (city != null && city!.isNotEmpty) parts.add(city!);
+    if (district != null && district!.isNotEmpty) parts.add('Kec. $district');
+    if (postalCode != null && postalCode!.isNotEmpty) parts.add(postalCode!);
+    return parts.join(', ');
+  }
 }
 
 class ProfileStore extends ChangeNotifier {
@@ -25,49 +90,17 @@ class ProfileStore extends ChangeNotifier {
 
   static final ProfileStore instance = ProfileStore._();
 
-  String name = 'Budi Santoso';
-  String email = 'budi.santoso@email.com';
-  String phone = '+62 812-3456-7890';
-  DateTime? birthDate = DateTime(1995, 8, 17);
-  String gender = 'Laki-laki';
+  // User profile fields - initialized empty, populated from server on login
+  String name = '';
+  String email = '';
+  String phone = '';
+  DateTime? birthDate;
+  String gender = '';
   Uint8List? photoBytes;
+  int activeOrdersCount = 0;
 
-  final List<ProfileAddress> addresses = [
-    ProfileAddress(
-      id: 'home',
-      label: 'Rumah',
-      recipient: 'Budi Santoso',
-      phone: '+62 812-3456-7890',
-      address: 'Jl. Melati No. 18, Kebayoran Baru, Jakarta Selatan',
-      isPrimary: true,
-    ),
-    ProfileAddress(
-      id: 'office',
-      label: 'Kantor',
-      recipient: 'Budi Santoso',
-      phone: '+62 812-3456-7890',
-      address: 'Gedung Batik Nusantara Lt. 4, Jakarta Pusat',
-    ),
-  ];
-
-  final List<ProfileReview> reviews = [
-    ProfileReview(
-      product: 'Kain Batik Tulis Motif Truntum',
-      date: '30 Jan 2025',
-      rating: 5,
-      comment: 'Motifnya rapi dan kain terasa nyaman. Pengiriman juga cepat.',
-      imageUrl:
-          'https://images.unsplash.com/photo-1578632767115-351597cf2477?w=240&q=80',
-    ),
-    ProfileReview(
-      product: 'Kemeja Batik Parang Seling',
-      date: '12 Jan 2025',
-      rating: 4,
-      comment: 'Warna sesuai foto, ukuran pas. Jahitannya terlihat bagus.',
-      imageUrl:
-          'https://images.unsplash.com/photo-1593032465175-481ac7f401a0?w=240&q=80',
-    ),
-  ];
+  final List<ProfileAddress> addresses = [];
+  final List<ProfileReview> reviews = [];
   final Set<String> reviewedOrderIds = {};
 
   void updateProfile({
@@ -89,9 +122,37 @@ class ProfileStore extends ChangeNotifier {
     final newName = user['name']?.toString();
     final newEmail = user['email']?.toString();
     final newPhone = user['phone']?.toString();
+    final newBirthDate = (user['birth_date'] ?? user['tanggal_lahir'])?.toString();
+    final newGender = (user['gender'] ?? user['jenis_kelamin'])?.toString();
+
     if (newName != null && newName.isNotEmpty) name = newName;
     if (newEmail != null && newEmail.isNotEmpty) email = newEmail;
     if (newPhone != null && newPhone.isNotEmpty) phone = newPhone;
+    if (newBirthDate != null && newBirthDate.isNotEmpty) {
+      try {
+        birthDate = DateTime.parse(newBirthDate);
+      } catch (_) {}
+    }
+    if (newGender != null && newGender.isNotEmpty) gender = newGender;
+    final dynamic activeCount = user['active_orders_count'] ?? user['pesanan_aktif'];
+    if (activeCount != null) {
+      activeOrdersCount = int.tryParse('$activeCount') ?? activeOrdersCount;
+    }
+    // photo_url handled separately via setPhoto if needed
+    notifyListeners();
+  }
+
+  void clearUserData() {
+    name = '';
+    email = '';
+    phone = '';
+    birthDate = null;
+    gender = '';
+    photoBytes = null;
+    activeOrdersCount = 0;
+    addresses.clear();
+    reviews.clear();
+    reviewedOrderIds.clear();
     notifyListeners();
   }
 
@@ -106,23 +167,64 @@ class ProfileStore extends ChangeNotifier {
 
     try {
       final serverList = await ProfileService.instance.fetchAddresses();
-      addresses
-        ..clear()
-        ..addAll(
-          serverList.map(
-            (raw) => ProfileAddress(
-              id: raw['id'].toString(),
-              label: raw['label']?.toString() ?? 'Rumah',
-              recipient: raw['recipient_name']?.toString() ?? name,
-              phone: raw['phone']?.toString() ?? phone,
-              address: raw['full_address']?.toString() ?? '',
-              isPrimary: raw['is_primary'] == true,
-            ),
+      bool hasPrimary = false;
+      final parsed = <ProfileAddress>[];
+      for (final raw in serverList) {
+        final rawPrimary = raw['is_primary'] == true || raw['is_primary'] == 1;
+        final isPrimary = rawPrimary && !hasPrimary;
+        if (isPrimary) hasPrimary = true;
+        parsed.add(
+          ProfileAddress(
+            id: raw['id'].toString(),
+            label: raw['label']?.toString() ?? 'Rumah',
+            recipient: raw['recipient_name']?.toString() ?? name,
+            phone: raw['phone']?.toString() ?? phone,
+            address: raw['full_address']?.toString() ?? '',
+            detailLainnya: raw['detail_lainnya']?.toString(),
+            province: raw['province']?.toString(),
+            provinceId: int.tryParse(raw['province_id']?.toString() ?? ''),
+            city: raw['city']?.toString(),
+            cityId: int.tryParse(raw['city_id']?.toString() ?? ''),
+            district: (raw['district'] ?? raw['kecamatan'])?.toString(),
+            districtId: int.tryParse(raw['district_id']?.toString() ?? ''),
+            postalCode: raw['postal_code']?.toString(),
+            latitude: double.tryParse(raw['latitude']?.toString() ?? ''),
+            longitude: double.tryParse(raw['longitude']?.toString() ?? ''),
+            isPrimary: isPrimary,
           ),
         );
+      }
+      if (!hasPrimary && parsed.isNotEmpty) {
+        parsed.first.isPrimary = true;
+      }
+      addresses
+        ..clear()
+        ..addAll(parsed);
       notifyListeners();
     } catch (_) {
       // Pertahankan state alamat terakhir bila gagal sync.
+    }
+  }
+
+  Future<void> syncOrdersCountFromServer() async {
+    final token = await ApiClient.instance.getToken();
+    if (token == null || token.isEmpty) {
+      activeOrdersCount = 0;
+      notifyListeners();
+      return;
+    }
+
+    try {
+      final serverOrders = await OrderService.instance.fetchOrders();
+      activeOrdersCount = serverOrders.where((raw) {
+        final status = (raw['status']?.toString() ?? '').toLowerCase();
+        final isCancelled = status.contains('batal');
+        final isFinished = status.contains('selesai') || status.contains('diterima');
+        return !isCancelled && !isFinished;
+      }).length;
+      notifyListeners();
+    } catch (_) {
+      // Pertahankan state hitungan terakhir bila gagal sync.
     }
   }
 
@@ -151,6 +253,16 @@ class ProfileStore extends ChangeNotifier {
             recipientName: address.recipient,
             phone: address.phone,
             fullAddress: address.address,
+            detailLainnya: address.detailLainnya,
+            province: address.province,
+            provinceId: address.provinceId,
+            city: address.city,
+            cityId: address.cityId,
+            district: address.district,
+            districtId: address.districtId,
+            postalCode: address.postalCode,
+            latitude: address.latitude,
+            longitude: address.longitude,
             isPrimary: address.isPrimary,
           );
         } else {
@@ -159,6 +271,16 @@ class ProfileStore extends ChangeNotifier {
             recipientName: address.recipient,
             phone: address.phone,
             fullAddress: address.address,
+            detailLainnya: address.detailLainnya,
+            province: address.province,
+            provinceId: address.provinceId,
+            city: address.city,
+            cityId: address.cityId,
+            district: address.district,
+            districtId: address.districtId,
+            postalCode: address.postalCode,
+            latitude: address.latitude,
+            longitude: address.longitude,
             isPrimary: address.isPrimary,
           );
         }
@@ -215,7 +337,7 @@ class ProfileReview {
   final String imageUrl;
   final String orderId;
   final List<String> tags;
-  final List<Uint8List> photos;
+  final List<String> photos;
 
   const ProfileReview({
     required this.product,

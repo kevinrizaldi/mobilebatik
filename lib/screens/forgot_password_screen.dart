@@ -19,7 +19,6 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
   final _formKey = GlobalKey<FormState>();
   final _emailController = TextEditingController();
   bool _isLoading = false;
-  bool _isSent = false;
 
   Future<void> _handleSendReset() async {
     if (!_formKey.currentState!.validate()) return;
@@ -28,7 +27,10 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
     try {
       await AuthService.instance.sendPasswordResetLink(_emailController.text);
       if (!mounted) return;
-      setState(() => _isSent = true);
+      context.push(
+        '/otp-verification',
+        extra: {'email': _emailController.text.trim()},
+      );
     } on ApiException catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
@@ -81,14 +83,14 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
                       borderRadius: BorderRadius.circular(16),
                       boxShadow: [
                         BoxShadow(
-                          color: Colors.black.withOpacity(0.04),
+                          color: Colors.black.withValues(alpha: 0.04),
                           blurRadius: 20,
                           offset: const Offset(0, 8),
                         ),
                       ],
                       border: Border.all(color: AppTheme.borderLight),
                     ),
-                    child: _isSent ? _buildSuccessState() : _buildFormState(),
+                    child: _buildFormState(),
                   ),
 
                   const SizedBox(height: 20),
@@ -106,7 +108,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
                         ),
                         const SizedBox(width: 6),
                         Text(
-                          'KEMBALI KE LOGIN',
+                          'KEMBALI KE HALAMAN MASUK',
                           style: GoogleFonts.plusJakartaSans(
                             fontSize: 12,
                             fontWeight: FontWeight.w800,
@@ -189,7 +191,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
           ),
           const SizedBox(height: 6),
           Text(
-            'Masukkan email terdaftar Anda. Kami akan mengirimkan instruksi dan tautan untuk mereset kata sandi.',
+            'Masukkan alamat email akun Anda. Kami akan mengirimkan kode OTP 6 digit untuk mengatur ulang kata sandi.',
             style: GoogleFonts.plusJakartaSans(
               fontSize: 13,
               color: AppTheme.textMuted,
@@ -232,7 +234,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
                 : Row(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: const [
-                      Text('Kirim Tautan Reset'),
+                      Text('Kirim Kode OTP'),
                       SizedBox(width: 8),
                       Icon(Icons.send_rounded, size: 18),
                     ],
@@ -284,8 +286,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
                           ),
                         ),
                         const TextSpan(
-                          text:
-                              ' jika email verifikasi belum diterima dalam 2 menit.',
+                          text: ' jika kode OTP belum diterima dalam 2 menit.',
                         ),
                       ],
                     ),
@@ -296,57 +297,6 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
           ),
         ],
       ),
-    );
-  }
-
-  Widget _buildSuccessState() {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.center,
-      children: [
-        Container(
-          padding: const EdgeInsets.all(16),
-          decoration: const BoxDecoration(
-            color: AppTheme.terracottaLight,
-            shape: BoxShape.circle,
-          ),
-          child: const Icon(
-            Icons.mark_email_read_rounded,
-            size: 40,
-            color: AppTheme.terracotta,
-          ),
-        ),
-        const SizedBox(height: 16),
-        Text(
-          'Email Verifikasi Terkirim!',
-          style: GoogleFonts.outfit(
-            fontSize: 20,
-            fontWeight: FontWeight.w700,
-            color: AppTheme.primaryBlack,
-          ),
-        ),
-        const SizedBox(height: 8),
-        Text(
-          'Tautan pemulihan password telah dikirim ke:\n${_emailController.text}',
-          textAlign: TextAlign.center,
-          style: GoogleFonts.plusJakartaSans(
-            fontSize: 13,
-            color: AppTheme.textMuted,
-            height: 1.5,
-          ),
-        ),
-        const SizedBox(height: 24),
-        ElevatedButton(
-          onPressed: () => context.push('/reset-password'),
-          child: const Text('Buka Halaman Reset Password'),
-        ),
-        const SizedBox(height: 12),
-        OutlinedButton(
-          onPressed: () {
-            setState(() => _isSent = false);
-          },
-          child: const Text('Kirim Ulang Email'),
-        ),
-      ],
     );
   }
 }

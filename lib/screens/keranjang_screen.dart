@@ -5,7 +5,10 @@ import '../data/cart_store.dart';
 import '../services/api_config.dart';
 import '../theme/app_theme.dart';
 import '../utils/responsive.dart';
+import '../widgets/app_snack_bar.dart';
+import '../widgets/batik_header_logo.dart';
 import '../widgets/bottom_nav_bar.dart';
+import '../widgets/notification_button.dart';
 
 class KeranjangScreen extends StatefulWidget {
   const KeranjangScreen({super.key});
@@ -18,10 +21,35 @@ class _KeranjangScreenState extends State<KeranjangScreen> {
   @override
   void initState() {
     super.initState();
+    CartStore.instance.onError = _showCartError;
     CartStore.instance.syncFromServer();
   }
 
+  @override
+  void dispose() {
+    if (CartStore.instance.onError == _showCartError) {
+      CartStore.instance.onError = null;
+    }
+    super.dispose();
+  }
+
+  void _showCartError(String message) {
+    if (!mounted) return;
+    AppSnackBar.show(context, message, type: AppSnackType.error);
+  }
+
   String _formatPrice(int price) => ApiConfig.formatRupiah(price);
+
+  void _openProductDetail(BuildContext context, CartItem item) {
+    final productMap = <String, dynamic>{
+      if (item.productId != null) 'id': item.productId,
+      'name': item.name,
+      'price': _formatPrice(item.unitPrice),
+      'rawPrice': item.unitPrice,
+      'imageUrl': item.imageUrl,
+    };
+    context.push('/detail-produk', extra: productMap);
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -39,71 +67,18 @@ class _KeranjangScreenState extends State<KeranjangScreen> {
             surfaceTintColor: Colors.transparent,
             automaticallyImplyLeading: false,
             titleSpacing: r.pagePaddingH,
-            title: Row(
-              children: [
-                Container(
-                  width: 36,
-                  height: 36,
-                  decoration: BoxDecoration(
-                    color: AppTheme.primaryDark,
-                    borderRadius: BorderRadius.circular(7),
-                  ),
-                  alignment: Alignment.center,
-                  child: Text(
-                    'HS',
-                    style: GoogleFonts.outfit(
-                      color: Colors.white,
-                      fontWeight: FontWeight.w700,
-                      fontSize: 14,
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 9),
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text(
-                      'Hamzah',
-                      style: GoogleFonts.plusJakartaSans(
-                        fontSize: 14,
-                        fontWeight: FontWeight.w700,
-                        color: AppTheme.textMain,
-                        height: 1.1,
-                      ),
-                    ),
-                    Text(
-                      'OFFICIAL',
-                      style: GoogleFonts.plusJakartaSans(
-                        fontSize: 9,
-                        fontWeight: FontWeight.w500,
-                        color: AppTheme.textSubtle,
-                        letterSpacing: 0.5,
-                      ),
-                    ),
-                  ],
-                ),
-                const Spacer(),
-                Text(
-                  'Keranjang',
-                  style: GoogleFonts.plusJakartaSans(
-                    fontSize: r.fontMd,
-                    fontWeight: FontWeight.w600,
-                    color: AppTheme.textMain,
-                  ),
-                ),
-                const SizedBox(width: 10),
-                CircleAvatar(
-                  radius: 16,
-                  backgroundColor: AppTheme.primaryBlack,
-                  child: Icon(
-                    Icons.person_outline_rounded,
-                    color: Colors.white,
-                    size: r.iconSm,
-                  ),
-                ),
-              ],
+            title: const BatikAppBarLogo(
+              title: 'Hamzah',
+              subtitle: 'OFFICIAL',
+              titleFontSize: 14,
+              subtitleFontSize: 9,
+              subtitleLetterSpacing: 0.5,
             ),
+            actions: [
+              NotificationButton(
+                padding: EdgeInsets.only(right: r.pagePaddingH),
+              ),
+            ],
           ),
           bottomNavigationBar: Column(
             mainAxisSize: MainAxisSize.min,
@@ -132,15 +107,17 @@ class _KeranjangScreenState extends State<KeranjangScreen> {
                         visualDensity: VisualDensity.compact,
                         materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
                       ),
-                      Text(
-                        'Pilih Semua (${store.itemCount} item)',
-                        style: GoogleFonts.plusJakartaSans(
-                          fontSize: r.fontSm,
-                          fontWeight: FontWeight.w600,
-                          color: AppTheme.textMain,
+                      Expanded(
+                        child: Text(
+                          'Pilih Semua (${store.productCount} item)',
+                          overflow: TextOverflow.ellipsis,
+                          style: GoogleFonts.plusJakartaSans(
+                            fontSize: r.fontSm,
+                            fontWeight: FontWeight.w600,
+                            color: AppTheme.textMain,
+                          ),
                         ),
                       ),
-                      const Spacer(),
                       GestureDetector(
                         onTap: store.selectedItemCount == 0
                             ? null
@@ -169,35 +146,39 @@ class _KeranjangScreenState extends State<KeranjangScreen> {
               Expanded(
                 child: store.isSyncing && store.items.isEmpty
                     ? const Center(
-                        child: CircularProgressIndicator(color: AppTheme.terracotta),
+                        child: CircularProgressIndicator(
+                          color: AppTheme.terracotta,
+                        ),
                       )
                     : store.items.isEmpty
-                        ? RefreshIndicator(
-                            color: AppTheme.terracotta,
-                            onRefresh: store.syncFromServer,
-                            child: ListView(
-                              children: [
-                                SizedBox(height: MediaQuery.of(context).size.height * 0.15),
-                                _buildEmptyCart(r),
-                              ],
+                    ? RefreshIndicator(
+                        color: AppTheme.terracotta,
+                        onRefresh: store.syncFromServer,
+                        child: ListView(
+                          children: [
+                            SizedBox(
+                              height: MediaQuery.of(context).size.height * 0.15,
                             ),
-                          )
-                        : RefreshIndicator(
-                            color: AppTheme.terracotta,
-                            onRefresh: store.syncFromServer,
-                            child: ListView.separated(
-                              padding: EdgeInsets.fromLTRB(
-                                r.pagePaddingH,
-                                4,
-                                r.pagePaddingH,
-                                20,
-                              ),
-                              itemCount: store.items.length,
-                              separatorBuilder: (_, _) => const SizedBox(height: 8),
-                              itemBuilder: (context, index) =>
-                                  _buildCartItem(r, store.items[index], store),
-                            ),
+                            _buildEmptyCart(r),
+                          ],
+                        ),
+                      )
+                    : RefreshIndicator(
+                        color: AppTheme.terracotta,
+                        onRefresh: store.syncFromServer,
+                        child: ListView.separated(
+                          padding: EdgeInsets.fromLTRB(
+                            r.pagePaddingH,
+                            4,
+                            r.pagePaddingH,
+                            20,
                           ),
+                          itemCount: store.items.length,
+                          separatorBuilder: (_, _) => const SizedBox(height: 8),
+                          itemBuilder: (context, index) =>
+                              _buildCartItem(r, store.items[index], store),
+                        ),
+                      ),
               ),
             ],
           ),
@@ -206,8 +187,114 @@ class _KeranjangScreenState extends State<KeranjangScreen> {
     );
   }
 
+  Future<bool?> _confirmDeleteItem() {
+    return showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: AppTheme.bgCard,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+        title: Text(
+          'Hapus dari Keranjang?',
+          style: GoogleFonts.plusJakartaSans(
+            fontSize: 15,
+            fontWeight: FontWeight.w700,
+            color: AppTheme.textMain,
+          ),
+        ),
+        content: Text(
+          'Item ini akan dihapus dari keranjang belanja kamu.',
+          style: GoogleFonts.plusJakartaSans(
+            fontSize: 13,
+            color: AppTheme.textMuted,
+          ),
+        ),
+        actionsPadding: const EdgeInsets.fromLTRB(20, 0, 20, 18),
+        actions: [
+          Row(
+            children: [
+              Expanded(
+                child: OutlinedButton(
+                  onPressed: () => Navigator.of(ctx).pop(false),
+                  style: OutlinedButton.styleFrom(
+                    minimumSize: const Size(0, 44),
+                    side: const BorderSide(color: AppTheme.borderLight),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                  ),
+                  child: Text(
+                    'Batal',
+                    style: GoogleFonts.plusJakartaSans(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w600,
+                      color: AppTheme.textMuted,
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: ElevatedButton(
+                  onPressed: () => Navigator.of(ctx).pop(true),
+                  style: ElevatedButton.styleFrom(
+                    minimumSize: const Size(0, 44),
+                    backgroundColor: AppTheme.errorRed,
+                    foregroundColor: Colors.white,
+                    elevation: 0,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                  ),
+                  child: Text(
+                    'Hapus',
+                    style: GoogleFonts.plusJakartaSans(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
   Widget _buildCartItem(Responsive r, CartItem item, CartStore store) {
-    return Container(
+    return Dismissible(
+      key: ValueKey(item.id),
+      direction: DismissDirection.endToStart,
+      background: Container(
+        alignment: Alignment.centerRight,
+        padding: const EdgeInsets.symmetric(horizontal: 20),
+        decoration: BoxDecoration(
+          color: AppTheme.errorRed,
+          borderRadius: BorderRadius.circular(10),
+        ),
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.end,
+          children: [
+            const Icon(Icons.delete_outline_rounded, color: Colors.white, size: 20),
+            const SizedBox(width: 6),
+            Text(
+              'Hapus',
+              style: GoogleFonts.plusJakartaSans(
+                color: Colors.white,
+                fontSize: 12,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+          ],
+        ),
+      ),
+      confirmDismiss: (_) async {
+        final confirmed = await _confirmDeleteItem();
+        if (confirmed != true) return false;
+        store.removeItem(item.id);
+        return true;
+      },
+      child: Container(
       padding: const EdgeInsets.all(10),
       decoration: BoxDecoration(
         color: AppTheme.bgCard,
@@ -225,20 +312,24 @@ class _KeranjangScreenState extends State<KeranjangScreen> {
             materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
           ),
           const SizedBox(width: 4),
-          ClipRRect(
+          InkWell(
+            onTap: () => _openProductDetail(context, item),
             borderRadius: BorderRadius.circular(7),
-            child: Image.network(
-              item.imageUrl,
-              width: r.isTablet ? 92 : 76,
-              height: 88,
-              fit: BoxFit.cover,
-              errorBuilder: (_, _, _) => Container(
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(7),
+              child: Image.network(
+                item.imageUrl,
                 width: r.isTablet ? 92 : 76,
                 height: 88,
-                color: AppTheme.terracottaLight,
-                child: const Icon(
-                  Icons.checkroom_rounded,
-                  color: AppTheme.terracotta,
+                fit: BoxFit.cover,
+                errorBuilder: (_, _, _) => Container(
+                  width: r.isTablet ? 92 : 76,
+                  height: 88,
+                  color: AppTheme.terracottaLight,
+                  child: const Icon(
+                    Icons.checkroom_rounded,
+                    color: AppTheme.terracotta,
+                  ),
                 ),
               ),
             ),
@@ -252,14 +343,18 @@ class _KeranjangScreenState extends State<KeranjangScreen> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Expanded(
-                      child: Text(
-                        item.name,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: GoogleFonts.plusJakartaSans(
-                          fontSize: r.fontSm + 1,
-                          fontWeight: FontWeight.w700,
-                          color: AppTheme.textMain,
+                      child: InkWell(
+                        onTap: () => _openProductDetail(context, item),
+                        borderRadius: BorderRadius.circular(4),
+                        child: Text(
+                          item.name,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: GoogleFonts.plusJakartaSans(
+                            fontSize: r.fontSm + 1,
+                            fontWeight: FontWeight.w700,
+                            color: AppTheme.textMain,
+                          ),
                         ),
                       ),
                     ),
@@ -280,13 +375,17 @@ class _KeranjangScreenState extends State<KeranjangScreen> {
                   ],
                 ),
                 const SizedBox(height: 1),
-                Text(
-                  item.variant,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: GoogleFonts.plusJakartaSans(
-                    fontSize: r.fontXs + 1,
-                    color: AppTheme.textSubtle,
+                InkWell(
+                  onTap: () => _openProductDetail(context, item),
+                  borderRadius: BorderRadius.circular(4),
+                  child: Text(
+                    item.variant,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: GoogleFonts.plusJakartaSans(
+                      fontSize: r.fontXs + 1,
+                      color: AppTheme.textSubtle,
+                    ),
                   ),
                 ),
                 const SizedBox(height: 10),
@@ -312,10 +411,12 @@ class _KeranjangScreenState extends State<KeranjangScreen> {
           ),
         ],
       ),
+    ),
     );
   }
 
   Widget _buildQuantityControl(CartItem item, CartStore store) {
+    final canIncrease = item.quantity < item.maxStock;
     return Container(
       height: 30,
       decoration: BoxDecoration(
@@ -328,6 +429,7 @@ class _KeranjangScreenState extends State<KeranjangScreen> {
           _quantityButton(
             icon: Icons.remove_rounded,
             label: 'Kurangi jumlah',
+            isEnabled: item.quantity > 1,
             onPressed: () => store.changeQuantity(item.id, -1),
           ),
           SizedBox(
@@ -345,7 +447,16 @@ class _KeranjangScreenState extends State<KeranjangScreen> {
           _quantityButton(
             icon: Icons.add_rounded,
             label: 'Tambah jumlah',
-            onPressed: () => store.changeQuantity(item.id, 1),
+            isEnabled: canIncrease,
+            onPressed: () {
+              if (canIncrease) {
+                store.changeQuantity(item.id, 1);
+              } else {
+                _showCartError(
+                  'Stok maksimal tercapai (${item.maxStock} pcs)',
+                );
+              }
+            },
           ),
         ],
       ),
@@ -356,6 +467,7 @@ class _KeranjangScreenState extends State<KeranjangScreen> {
     required IconData icon,
     required String label,
     required VoidCallback onPressed,
+    bool isEnabled = true,
   }) {
     return SizedBox(
       width: 28,
@@ -364,7 +476,11 @@ class _KeranjangScreenState extends State<KeranjangScreen> {
         tooltip: label,
         padding: EdgeInsets.zero,
         onPressed: onPressed,
-        icon: Icon(icon, size: 15, color: AppTheme.textMain),
+        icon: Icon(
+          icon,
+          size: 15,
+          color: isEnabled ? AppTheme.textMain : AppTheme.textSubtle.withValues(alpha: 0.4),
+        ),
       ),
     );
   }
@@ -419,13 +535,11 @@ class _KeranjangScreenState extends State<KeranjangScreen> {
             width: double.infinity,
             height: 46,
             child: ElevatedButton.icon(
-              onPressed: canCheckout
-                  ? () => context.push('/checkout')
-                  : null,
+              onPressed: canCheckout ? () => context.push('/checkout') : null,
               iconAlignment: IconAlignment.end,
               icon: const Icon(Icons.arrow_forward_rounded, size: 18),
               label: Text(
-                'Lanjut ke Checkout (${store.selectedItemCount})',
+                'Checkout (${store.selectedItemCount} Item)',
                 style: GoogleFonts.plusJakartaSans(
                   fontSize: r.fontSm,
                   fontWeight: FontWeight.w700,

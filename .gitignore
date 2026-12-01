@@ -43,3 +43,11 @@ app.*.map.json
 /android/app/debug
 /android/app/profile
 /android/app/release
+/android/build/
+
+# Owner personal files
+opencode.json
+laporan_*.md
+laporan_*.txt
+# Widget Preview related
+.widget_preview/

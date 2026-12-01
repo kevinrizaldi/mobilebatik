@@ -10,6 +10,8 @@ class ProfileService {
     required String name,
     required String email,
     String? phone,
+    String? jenisKelamin,
+    String? tanggalLahir,
   }) async {
     final res = await ApiClient.instance.patch(
       '/user',
@@ -17,10 +19,17 @@ class ProfileService {
         'name': name.trim(),
         'email': email.trim(),
         if (phone != null && phone.trim().isNotEmpty) 'phone': phone.trim(),
+        if (jenisKelamin != null && jenisKelamin.trim().isNotEmpty)
+          'jenis_kelamin': jenisKelamin.trim(),
+        if (tanggalLahir != null && tanggalLahir.trim().isNotEmpty)
+          'tanggal_lahir': tanggalLahir.trim(),
       },
     );
 
-    final user = res['user'];
+    final data = res['data'] is Map<String, dynamic>
+        ? res['data'] as Map<String, dynamic>
+        : null;
+    final user = data?['user'] ?? res['user'];
     if (user is Map<String, dynamic>) {
       ProfileStore.instance.setFromUserJson(user);
     }
@@ -42,18 +51,40 @@ class ProfileService {
     required String recipientName,
     required String phone,
     required String fullAddress,
+    String? detailLainnya,
+    String? province,
+    int? provinceId,
+    String? city,
+    int? cityId,
+    String? district,
+    int? districtId,
+    String? postalCode,
+    double? latitude,
+    double? longitude,
     bool isPrimary = false,
   }) async {
-    final res = await ApiClient.instance.post(
-      '/addresses',
-      body: {
-        'label': label.trim(),
-        'recipient_name': recipientName.trim(),
-        'phone': phone.trim(),
-        'full_address': fullAddress.trim(),
-        'is_primary': isPrimary,
-      },
-    );
+    final body = <String, dynamic>{
+      'label': label.trim(),
+      'recipient_name': recipientName.trim(),
+      'phone': phone.trim(),
+      'full_address': fullAddress.trim(),
+      'is_primary': isPrimary,
+    };
+    if (detailLainnya != null && detailLainnya.isNotEmpty) body['detail_lainnya'] = detailLainnya.trim();
+    if (province != null && province.isNotEmpty) body['province'] = province.trim();
+    if (provinceId != null) body['province_id'] = provinceId;
+    if (city != null && city.isNotEmpty) body['city'] = city.trim();
+    if (cityId != null) body['city_id'] = cityId;
+    if (district != null && district.isNotEmpty) {
+      body['district'] = district.trim();
+      body['kecamatan'] = district.trim();
+    }
+    if (districtId != null) body['district_id'] = districtId;
+    if (postalCode != null && postalCode.isNotEmpty) body['postal_code'] = postalCode.trim();
+    if (latitude != null) body['latitude'] = latitude;
+    if (longitude != null) body['longitude'] = longitude;
+
+    final res = await ApiClient.instance.post('/addresses', body: body);
     return (res['data'] as Map<String, dynamic>?) ?? {};
   }
 
@@ -63,18 +94,40 @@ class ProfileService {
     String? recipientName,
     String? phone,
     String? fullAddress,
+    String? detailLainnya,
+    String? province,
+    int? provinceId,
+    String? city,
+    int? cityId,
+    String? district,
+    int? districtId,
+    String? postalCode,
+    double? latitude,
+    double? longitude,
     bool? isPrimary,
   }) async {
-    final res = await ApiClient.instance.patch(
-      '/addresses/$id',
-      body: {
-        'label': ?label,
-        'recipient_name': ?recipientName,
-        'phone': ?phone,
-        'full_address': ?fullAddress,
-        'is_primary': ?isPrimary,
-      },
-    );
+    final body = <String, dynamic>{
+      'label': ?label,
+      'recipient_name': ?recipientName,
+      'phone': ?phone,
+      'full_address': ?fullAddress,
+      'is_primary': ?isPrimary,
+    };
+    if (detailLainnya != null) body['detail_lainnya'] = detailLainnya.trim();
+    if (province != null && province.isNotEmpty) body['province'] = province.trim();
+    if (provinceId != null) body['province_id'] = provinceId;
+    if (city != null && city.isNotEmpty) body['city'] = city.trim();
+    if (cityId != null) body['city_id'] = cityId;
+    if (district != null && district.isNotEmpty) {
+      body['district'] = district.trim();
+      body['kecamatan'] = district.trim();
+    }
+    if (districtId != null) body['district_id'] = districtId;
+    if (postalCode != null && postalCode.isNotEmpty) body['postal_code'] = postalCode.trim();
+    if (latitude != null) body['latitude'] = latitude;
+    if (longitude != null) body['longitude'] = longitude;
+
+    final res = await ApiClient.instance.patch('/addresses/$id', body: body);
     return (res['data'] as Map<String, dynamic>?) ?? {};
   }
 
@@ -82,4 +135,3 @@ class ProfileService {
     await ApiClient.instance.delete('/addresses/$id');
   }
 }
-
