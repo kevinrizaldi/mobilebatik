@@ -63,7 +63,7 @@ class Responsive {
     final spacing = spacingMd * (cols - 1);
     final cardWidth = (screenWidth - pad - spacing) / cols;
     // Tinggi area info yang pas untuk 2 baris nama produk + harga + rating/terjual + keranjang
-    final infoHeight = val(xs: 100.0, sm: 104.0, md: 108.0, lg: 114.0, xl: 120.0);
+    final infoHeight = val(xs: 114.0, sm: 118.0, md: 122.0, lg: 128.0, xl: 134.0);
     final ratio = cardWidth / (cardWidth + infoHeight);
     return double.parse(ratio.clamp(0.58, 0.74).toStringAsFixed(2));
   }
