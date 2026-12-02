@@ -15,7 +15,7 @@ class CartService {
   }
 
   Future<Map<String, dynamic>> addToCart({
-    required int productId,
+    required Object productId,
     String? size,
     String? variant,
     int quantity = 1,

@@ -152,8 +152,7 @@ class _DetailProdukScreenState extends State<DetailProdukScreen> {
   }
 
   Future<void> _loadDetailIfNeeded() async {
-    final rawId = widget.product?['id'];
-    final id = rawId is int ? rawId : int.tryParse('$rawId');
+    final id = CartStore.parseProductId(widget.product?['id']);
     if (id == null) return;
 
     try {
@@ -174,7 +173,10 @@ class _DetailProdukScreenState extends State<DetailProdukScreen> {
       try {
         final all = await ProductService.instance.fetchProducts();
         if (mounted && all.isNotEmpty) {
-          final fallback = all.where((p) => p['id'] != id).take(4).toList();
+          final fallback = all
+              .where((p) => p['id']?.toString() != id.toString())
+              .take(4)
+              .toList();
           if (fallback.isNotEmpty) {
             setState(() {
               _fallbackRelated = fallback;
@@ -215,8 +217,7 @@ class _DetailProdukScreenState extends State<DetailProdukScreen> {
     if (_isAddingToCart) return;
     setState(() => _isAddingToCart = true);
 
-    final rawId = productData['id'];
-    final productId = rawId is int ? rawId : int.tryParse('$rawId');
+    final productId = CartStore.parseProductId(productData['id']);
     final rawPrice = productData['rawPrice'];
     final unitPrice = rawPrice is num
         ? rawPrice.round()
@@ -283,8 +284,76 @@ class _DetailProdukScreenState extends State<DetailProdukScreen> {
     }
   }
 
+  static const Map<String, int> _sizeOrder = {
+    'XS': 1,
+    'S': 2,
+    'M': 3,
+    'L': 4,
+    'XL': 5,
+    'XXL': 6,
+    '2XL': 6,
+    '3XL': 7,
+    '4XL': 8,
+    '5XL': 9,
+    'ALL SIZE': 99,
+  };
+
+  List<Map<String, String>> _parseBajuSizeGuide(String raw) {
+    final rows = <Map<String, String>>[];
+    final lineRegex = RegExp(r'^([^:]+):\s*(.+)$');
+    final ldRegex = RegExp(r'LD\s+(\d+(?:[.,]\d+)?)\s*(?:cm)?', caseSensitive: false);
+    final pbRegex = RegExp(r'PB\s+(\d+(?:[.,]\d+)?)\s*(?:cm)?', caseSensitive: false);
+    final plRegex = RegExp(r'PL\s+(\d+(?:[.,]\d+)?)\s*(?:cm)?', caseSensitive: false);
+
+    for (final rawLine in raw.split(RegExp(r'\r?\n'))) {
+      final line = rawLine.trim();
+      if (line.isEmpty) continue;
+      final match = lineRegex.firstMatch(line);
+      if (match == null) continue;
+
+      final size = match.group(1)!.trim();
+      final detail = match.group(2)!.trim();
+      final ld = ldRegex.firstMatch(detail)?.group(1);
+      final pb = pbRegex.firstMatch(detail)?.group(1);
+      final pl = plRegex.firstMatch(detail)?.group(1);
+
+      if (ld == null && pb == null && pl == null) continue;
+
+      rows.add({
+        'size': size,
+        'ld': ld != null ? '$ld cm' : '-',
+        'pb': pb != null ? '$pb cm' : '-',
+        'pl': pl != null ? '$pl cm' : '-',
+      });
+    }
+
+    rows.sort((a, b) {
+      final oa = _sizeOrder[a['size']!.toUpperCase()] ?? 50;
+      final ob = _sizeOrder[b['size']!.toUpperCase()] ?? 50;
+      return oa.compareTo(ob);
+    });
+
+    return rows;
+  }
+
   void _showSizeGuide(BuildContext context, Responsive r) {
     final specialGuide = productData['sizeGuide']?.toString().trim() ?? '';
+    final parsedRows = specialGuide.isNotEmpty
+        ? _parseBajuSizeGuide(specialGuide)
+        : <Map<String, String>>[];
+    final kainMatch = RegExp(
+      r'Panjang\s+(\d+)\s*cm(?:\s*[x×]\s*Lebar\s+(\d+)\s*cm)?',
+      caseSensitive: false,
+    ).firstMatch(specialGuide);
+    final hasAnyPl = parsedRows.any((row) => row['pl'] != '-');
+
+    final defaultRows = [
+      {'size': 'S', 'ld': '104 cm', 'pb': '72 cm', 'pl': '60 cm'},
+      {'size': 'M', 'ld': '108 cm', 'pb': '74 cm', 'pl': '61 cm'},
+      {'size': 'L', 'ld': '112 cm', 'pb': '76 cm', 'pl': '62 cm'},
+      {'size': 'XL', 'ld': '116 cm', 'pb': '78 cm', 'pl': '63 cm'},
+      {'size': 'XXL', 'ld': '120 cm', 'pb': '80 cm', 'pl': '64 cm'},
+    ];
 
     showModalBottomSheet(
       context: context,
@@ -320,7 +389,7 @@ class _DetailProdukScreenState extends State<DetailProdukScreen> {
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
                   Text(
-                    'Panduan Ukuran Baju',
+                    kainMatch != null ? 'Panduan Ukuran Kain' : 'Panduan Ukuran Baju',
                     style: GoogleFonts.outfit(
                       fontSize: r.fontLg,
                       fontWeight: FontWeight.w700,
@@ -333,90 +402,73 @@ class _DetailProdukScreenState extends State<DetailProdukScreen> {
                   ),
                 ],
               ),
-              if (specialGuide.isNotEmpty) ...[
+              if (parsedRows.isNotEmpty || specialGuide.isEmpty) ...[
+                Text(
+                  'Panduan Ukuran Baju (cm)',
+                  style: GoogleFonts.plusJakartaSans(
+                    fontSize: r.fontSm,
+                    fontWeight: FontWeight.w600,
+                    color: AppTheme.textMuted,
+                  ),
+                ),
+                SizedBox(height: r.spacingSm),
+                _buildSizeTable(
+                  rows: parsedRows.isNotEmpty ? parsedRows : defaultRows,
+                  showPl: parsedRows.isEmpty || hasAnyPl,
+                ),
+              ] else if (kainMatch != null) ...[
+                Text(
+                  'Dimensi Kain Batik (cm)',
+                  style: GoogleFonts.plusJakartaSans(
+                    fontSize: r.fontSm,
+                    fontWeight: FontWeight.w600,
+                    color: AppTheme.textMuted,
+                  ),
+                ),
+                SizedBox(height: r.spacingSm),
+                Table(
+                  border: TableBorder.all(
+                    color: AppTheme.borderLight,
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  children: [
+                    TableRow(
+                      decoration: const BoxDecoration(
+                        color: AppTheme.terracottaLight,
+                      ),
+                      children: [
+                        _tableHeader('Panjang'),
+                        if (kainMatch.group(2) != null) _tableHeader('Lebar'),
+                      ],
+                    ),
+                    TableRow(
+                      children: [
+                        _tableCell('${kainMatch.group(1)} cm'),
+                        if (kainMatch.group(2) != null)
+                          _tableCell('${kainMatch.group(2)} cm'),
+                      ],
+                    ),
+                  ],
+                ),
+              ] else ...[
                 Container(
                   width: double.infinity,
-                  margin: EdgeInsets.only(bottom: r.spacingMd),
                   padding: EdgeInsets.all(r.spacingMd),
                   decoration: BoxDecoration(
                     color: AppTheme.bgCard,
                     borderRadius: BorderRadius.circular(10),
                     border: Border.all(color: AppTheme.borderLight),
                   ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
-                        children: [
-                          const Icon(
-                            Icons.info_outline,
-                            size: 14,
-                            color: AppTheme.terracotta,
-                          ),
-                          const SizedBox(width: 6),
-                          Text(
-                            'PANDUAN KHUSUS PRODUK INI',
-                            style: GoogleFonts.plusJakartaSans(
-                              fontSize: 10,
-                              fontWeight: FontWeight.w700,
-                              letterSpacing: 0.5,
-                              color: AppTheme.terracotta,
-                            ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 6),
-                      Text(
-                        specialGuide,
-                        style: GoogleFonts.plusJakartaSans(
-                          fontSize: r.fontSm,
-                          color: AppTheme.textMain,
-                          height: 1.4,
-                        ),
-                      ),
-                    ],
+                  child: Text(
+                    specialGuide,
+                    style: GoogleFonts.plusJakartaSans(
+                      fontSize: r.fontSm,
+                      color: AppTheme.textMain,
+                      height: 1.5,
+                    ),
                   ),
                 ),
               ],
-              Text(
-                'Panduan Ukuran Baju (cm)',
-                style: GoogleFonts.plusJakartaSans(
-                  fontSize: r.fontSm,
-                  fontWeight: FontWeight.w600,
-                  color: AppTheme.textMuted,
-                ),
-              ),
-              SizedBox(height: r.spacingSm),
-              Table(
-                border: TableBorder.all(
-                  color: AppTheme.borderLight,
-                  borderRadius: BorderRadius.circular(8),
-                ),
-                columnWidths: const {
-                  0: FlexColumnWidth(1.2),
-                  1: FlexColumnWidth(1.5),
-                  2: FlexColumnWidth(1.5),
-                  3: FlexColumnWidth(1.5),
-                },
-                children: [
-                  TableRow(
-                    decoration: const BoxDecoration(
-                      color: AppTheme.terracottaLight,
-                    ),
-                    children: [
-                      _tableHeader('Ukuran'),
-                      _tableHeader('Lingkar Dada'),
-                      _tableHeader('Panjang Baju'),
-                      _tableHeader('Panjang Lengan'),
-                    ],
-                  ),
-                  _tableRow('S', '104 cm', '72 cm', '60 cm'),
-                  _tableRow('M', '108 cm', '74 cm', '61 cm'),
-                  _tableRow('L', '112 cm', '76 cm', '62 cm'),
-                  _tableRow('XL', '116 cm', '78 cm', '63 cm'),
-                  _tableRow('XXL', '120 cm', '80 cm', '64 cm'),
-                ],
-              ),
               SizedBox(height: r.spacingMd),
               Container(
                 padding: EdgeInsets.all(r.spacingSm),
@@ -451,6 +503,52 @@ class _DetailProdukScreenState extends State<DetailProdukScreen> {
     );
   }
 
+  Widget _buildSizeTable({
+    required List<Map<String, String>> rows,
+    required bool showPl,
+  }) {
+    return Table(
+      border: TableBorder.all(
+        color: AppTheme.borderLight,
+        borderRadius: BorderRadius.circular(8),
+      ),
+      columnWidths: showPl
+          ? const {
+              0: FlexColumnWidth(1.2),
+              1: FlexColumnWidth(1.5),
+              2: FlexColumnWidth(1.5),
+              3: FlexColumnWidth(1.5),
+            }
+          : const {
+              0: FlexColumnWidth(1.2),
+              1: FlexColumnWidth(1.6),
+              2: FlexColumnWidth(1.6),
+            },
+      children: [
+        TableRow(
+          decoration: const BoxDecoration(
+            color: AppTheme.terracottaLight,
+          ),
+          children: [
+            _tableHeader('Ukuran'),
+            _tableHeader('Lingkar Dada'),
+            _tableHeader('Panjang Baju'),
+            if (showPl) _tableHeader('Panjang Lengan'),
+          ],
+        ),
+        for (final row in rows)
+          TableRow(
+            children: [
+              _tableCell(row['size']!, isBold: true),
+              _tableCell(row['ld']!),
+              _tableCell(row['pb']!),
+              if (showPl) _tableCell(row['pl']!),
+            ],
+          ),
+      ],
+    );
+  }
+
   Widget _tableHeader(String text) {
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 6),
@@ -466,55 +564,18 @@ class _DetailProdukScreenState extends State<DetailProdukScreen> {
     );
   }
 
-  TableRow _tableRow(String s, String ld, String pb, String pl) {
-    return TableRow(
-      children: [
-        Padding(
-          padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 6),
-          child: Text(
-            s,
-            textAlign: TextAlign.center,
-            style: GoogleFonts.plusJakartaSans(
-              fontSize: 12,
-              fontWeight: FontWeight.w600,
-              color: AppTheme.textMain,
-            ),
-          ),
+  Widget _tableCell(String text, {bool isBold = false}) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 6),
+      child: Text(
+        text,
+        textAlign: TextAlign.center,
+        style: GoogleFonts.plusJakartaSans(
+          fontSize: isBold ? 12 : 11,
+          fontWeight: isBold ? FontWeight.w600 : FontWeight.w400,
+          color: isBold ? AppTheme.textMain : AppTheme.textMuted,
         ),
-        Padding(
-          padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 6),
-          child: Text(
-            ld,
-            textAlign: TextAlign.center,
-            style: GoogleFonts.plusJakartaSans(
-              fontSize: 11,
-              color: AppTheme.textMuted,
-            ),
-          ),
-        ),
-        Padding(
-          padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 6),
-          child: Text(
-            pb,
-            textAlign: TextAlign.center,
-            style: GoogleFonts.plusJakartaSans(
-              fontSize: 11,
-              color: AppTheme.textMuted,
-            ),
-          ),
-        ),
-        Padding(
-          padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 6),
-          child: Text(
-            pl,
-            textAlign: TextAlign.center,
-            style: GoogleFonts.plusJakartaSans(
-              fontSize: 11,
-              color: AppTheme.textMuted,
-            ),
-          ),
-        ),
-      ],
+      ),
     );
   }
 
@@ -1546,13 +1607,7 @@ class _DetailProdukScreenState extends State<DetailProdukScreen> {
 
   // Product Specifications / Description
   Widget _buildProductSpecifications(Responsive r) {
-    final material = (productData['material']?.toString().isNotEmpty == true)
-        ? productData['material'].toString()
-        : 'Katun Primissima Halus Benang 60s';
-    final category = productData['category']?.toString() ?? '';
-    final isKain = category.toLowerCase().contains('kain');
-    final description =
-        productData['description']?.toString().isNotEmpty == true
+    final description = productData['description']?.toString().isNotEmpty == true
         ? productData['description'].toString()
         : 'Koleksi batik berkualitas tinggi yang nyaman dipakai untuk sehari-hari maupun acara formal.';
 
@@ -1576,96 +1631,12 @@ class _DetailProdukScreenState extends State<DetailProdukScreen> {
             borderRadius: BorderRadius.circular(r.cardRadius * 0.75),
             border: Border.all(color: AppTheme.borderLight),
           ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              // Paragraf deskripsi utama
-              Text(
-                description,
-                style: GoogleFonts.plusJakartaSans(
-                  fontSize: r.fontSm,
-                  color: AppTheme.textMain,
-                  height: 1.6,
-                ),
-              ),
-              const SizedBox(height: 12),
-              const Divider(color: AppTheme.borderLight, height: 1),
-              const SizedBox(height: 12),
-              // Rincian spesifikasi produk (sesuai format website)
-              if (!isKain) ...[
-                _buildSpecBullet(
-                  'Model',
-                  'Regular Fit yang pas di badan, kerah rapi dengan kancing dalam',
-                  r,
-                ),
-                const SizedBox(height: 6),
-                _buildSpecBullet('Bahan', material, r),
-                const SizedBox(height: 6),
-                _buildSpecBullet(
-                  'Kancing',
-                  'Kancing batok kelapa alami dengan jahitan kuat dan rapi',
-                  r,
-                ),
-                const SizedBox(height: 6),
-                _buildSpecBullet(
-                  'Saku',
-                  'Satu saku di dada kiri dengan motif batik yang menyatu rapi',
-                  r,
-                ),
-              ] else ...[
-                _buildSpecBullet('Bahan', material, r),
-                const SizedBox(height: 6),
-                _buildSpecBullet(
-                  'Ukuran',
-                  (productData['size']?.toString().isNotEmpty == true)
-                      ? productData['size'].toString()
-                      : '2.2m x 1.15m',
-                  r,
-                ),
-                const SizedBox(height: 6),
-                _buildSpecBullet(
-                  'Teknik',
-                  'Batik Cap kombinasi Tulis Canting Tradisional',
-                  r,
-                ),
-              ],
-            ],
-          ),
-        ),
-      ],
-    );
-  }
-
-  Widget _buildSpecBullet(String label, String value, Responsive r) {
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          '• ',
-          style: GoogleFonts.plusJakartaSans(
-            fontSize: r.fontSm,
-            color: AppTheme.textMuted,
-            fontWeight: FontWeight.w700,
-          ),
-        ),
-        Expanded(
-          child: RichText(
-            text: TextSpan(
-              style: GoogleFonts.plusJakartaSans(
-                fontSize: r.fontSm,
-                color: AppTheme.textMain,
-                height: 1.4,
-              ),
-              children: [
-                TextSpan(
-                  text: '$label: ',
-                  style: const TextStyle(fontWeight: FontWeight.w700),
-                ),
-                TextSpan(
-                  text: value,
-                  style: const TextStyle(color: AppTheme.textMuted),
-                ),
-              ],
+          child: Text(
+            description,
+            style: GoogleFonts.plusJakartaSans(
+              fontSize: r.fontSm,
+              color: AppTheme.textMain,
+              height: 1.6,
             ),
           ),
         ),
@@ -2086,8 +2057,7 @@ class _DetailProdukScreenState extends State<DetailProdukScreen> {
 
   void _showCheckoutConfirmation(Responsive r) {
     if (!_ensureSizeSelected()) return;
-    final rawId = productData['id'];
-    final productId = rawId is int ? rawId : int.tryParse('$rawId');
+    final productId = CartStore.parseProductId(productData['id']);
     final rawPrice = productData['rawPrice'];
     final unitPrice = rawPrice is num
         ? rawPrice.round()

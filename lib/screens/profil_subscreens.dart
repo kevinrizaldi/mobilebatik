@@ -703,10 +703,18 @@ class _RegionPickerSheetState extends State<_RegionPickerSheet> {
     final defaultCode = res['default_postal_code']?.toString();
     setState(() {
       if (items is List) {
-        _postalCodes = items
-            .whereType<Map>()
-            .map((m) => Map<String, dynamic>.from(m))
-            .toList();
+        final seenCodes = <String>{};
+        final deduped = <Map<String, dynamic>>[];
+        for (final item in items.whereType<Map>()) {
+          final map = Map<String, dynamic>.from(item);
+          final code = (map['postal_code'] ?? map['zip_code'] ?? '')
+              .toString()
+              .trim();
+          if (code.isEmpty || seenCodes.add(code)) {
+            deduped.add(map);
+          }
+        }
+        _postalCodes = deduped;
       } else {
         _postalCodes = [];
       }

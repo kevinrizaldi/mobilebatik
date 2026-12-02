@@ -52,8 +52,12 @@ class ProductService {
     return rawList.whereType<Map<String, dynamic>>().map(toUiProduct).toList();
   }
 
-  Future<Map<String, dynamic>> fetchProductDetail(int id) async {
-    final res = await ApiClient.instance.get('/products/$id', auth: false);
+  Future<Map<String, dynamic>> fetchProductDetail(Object id) async {
+    final encodedId = Uri.encodeComponent('$id');
+    final res = await ApiClient.instance.get(
+      '/products/$encodedId',
+      auth: false,
+    );
     final data = res['data'];
     if (data is Map<String, dynamic>) {
       return toUiProduct(data);
@@ -109,8 +113,8 @@ class ProductService {
         : int.tryParse(rawReviewsCount.toString()) ?? 0;
 
     return {
-      'id': raw['id'],
-      'sku': raw['sku'],
+      'id': raw['id'] ?? raw['kode_produk'],
+      'sku': raw['sku'] ?? raw['kode_produk'],
       'name': raw['name']?.toString() ?? 'Produk Batik',
       'category': _categoryName(raw),
       'price': ApiConfig.formatRupiah(numPrice),
@@ -123,7 +127,6 @@ class ProductService {
       'stock': raw['stock'] ?? 0,
       'status': raw['status']?.toString() ?? 'Tersedia',
       'description': raw['description']?.toString() ?? '',
-      'material': raw['material']?.toString() ?? '',
       'size': raw['size']?.toString() ?? '',
       'sizeGuide': raw['panduan_ukuran']?.toString() ?? '',
       'sizeStock': raw['size_stock'] is Map ? raw['size_stock'] : {},

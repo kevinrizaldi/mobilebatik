@@ -231,9 +231,16 @@ class _CustomerReviewCard extends StatelessWidget {
   }
 
   String _resolvePhotoUrl(String path) {
-    final baseUri = Uri.parse(ApiConfig.baseUrl);
-    final rootUri = baseUri.replace(path: '/', query: null, fragment: null);
-    return rootUri.resolve(path.replaceFirst(RegExp(r'^/'), '')).toString();
+    final cleanPath = path.replaceFirst(RegExp(r'^/+'), '');
+    if (cleanPath.startsWith('api/media/') ||
+        cleanPath.startsWith('storage/') ||
+        cleanPath.startsWith('images/')) {
+      final baseUri = Uri.parse(ApiConfig.baseUrl);
+      final rootUri = baseUri.replace(path: '/', query: null, fragment: null);
+      return rootUri.resolve(cleanPath).toString();
+    }
+    final apiBase = ApiConfig.baseUrl.replaceFirst(RegExp(r'/+$'), '');
+    return '$apiBase/media/$cleanPath';
   }
 
   String _formatDate(String? value) {

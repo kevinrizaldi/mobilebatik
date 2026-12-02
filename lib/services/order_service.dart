@@ -49,7 +49,7 @@ class OrderService {
 
   Future<Map<String, dynamic>> submitReview({
     required int orderId,
-    int? productId,
+    Object? productId,
     required int rating,
     required String comment,
     List<String> tags = const [],
