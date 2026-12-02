@@ -19,13 +19,13 @@ class CartItem {
     this.cartItemId,
     this.productId,
     required this.name,
-    required this.variant,
+    required String variant,
     required this.imageUrl,
     required this.unitPrice,
     this.quantity = 1,
     this.isSelected = false,
     this.maxStock = 99,
-  });
+  }) : variant = CartStore.formatVariant(variant: variant);
 }
 
 class CartStore extends ChangeNotifier {
@@ -92,10 +92,10 @@ class CartStore extends ChangeNotifier {
           serverItems.map((raw) {
             final size = raw['size']?.toString() ?? '';
             final variant = raw['variant']?.toString() ?? '';
-            final labelParts = [
-              if (size.isNotEmpty) 'Ukuran $size',
-              if (variant.isNotEmpty) variant,
-            ];
+            final formattedVariant = CartStore.formatVariant(
+              size: size,
+              variant: variant,
+            );
             final rawPrice = raw['unit_price'];
             final price = rawPrice is num
                 ? rawPrice.round()
@@ -115,7 +115,7 @@ class CartStore extends ChangeNotifier {
                   ? raw['product_id'] as int
                   : int.tryParse('${raw['product_id']}'),
               name: raw['name']?.toString() ?? 'Produk Batik',
-              variant: labelParts.isEmpty ? 'Standar' : labelParts.join(' · '),
+              variant: formattedVariant,
               imageUrl: raw['image_url']?.toString() ?? '',
               unitPrice: price,
               quantity: raw['quantity'] is int
@@ -132,6 +132,82 @@ class CartStore extends ChangeNotifier {
       isSyncing = false;
       notifyListeners();
     }
+  }
+
+  /// Format label varian & ukuran agar tidak terjadi duplikasi seperti "Ukuran XXL · Ukuran: XXL".
+  static String formatVariant({String? size, String? variant}) {
+    final cleanSize = size?.trim() ?? '';
+    var cleanVariant = variant?.trim() ?? '';
+
+    // Bersihkan jika cleanVariant sudah mengandung duplikasi segmen yang dipisah '·'
+    // contoh: "Ukuran XXL · Ukuran: XXL"
+    if (cleanVariant.contains('·')) {
+      final segments = cleanVariant
+          .split('·')
+          .map((s) => s.trim())
+          .where((s) => s.isNotEmpty)
+          .toList();
+
+      final normalizedSegments = <String>[];
+      for (final seg in segments) {
+        final stripped = _stripUkuranPrefix(seg);
+        final isDuplicate = normalizedSegments.any((existing) {
+          return _stripUkuranPrefix(existing).toLowerCase() ==
+              stripped.toLowerCase();
+        });
+        if (!isDuplicate) {
+          normalizedSegments.add(seg);
+        }
+      }
+      cleanVariant = normalizedSegments.join(' · ');
+    }
+
+    if (cleanSize.isNotEmpty) {
+      final sizeFormatted = cleanSize.toLowerCase().startsWith('ukuran')
+          ? cleanSize
+          : 'Ukuran $cleanSize';
+
+      if (cleanVariant.isEmpty) {
+        return sizeFormatted;
+      }
+
+      final strippedVariant = _stripUkuranPrefix(cleanVariant);
+      final strippedSize = _stripUkuranPrefix(cleanSize);
+      if (strippedVariant.toLowerCase() == strippedSize.toLowerCase()) {
+        return sizeFormatted;
+      }
+
+      if (cleanVariant.contains('·')) {
+        final parts = cleanVariant.split('·').map((s) => s.trim()).toList();
+        final remainingParts = parts.where((p) {
+          return _stripUkuranPrefix(p).toLowerCase() !=
+              strippedSize.toLowerCase();
+        }).toList();
+        if (remainingParts.isEmpty) {
+          return sizeFormatted;
+        }
+        return '$sizeFormatted · ${remainingParts.join(' · ')}';
+      }
+
+      return '$sizeFormatted · $cleanVariant';
+    }
+
+    if (cleanVariant.isNotEmpty) {
+      final strippedVariant = _stripUkuranPrefix(cleanVariant);
+      if (cleanVariant.toLowerCase().startsWith('ukuran:') ||
+          cleanVariant.toLowerCase().startsWith('ukuran ')) {
+        return 'Ukuran $strippedVariant';
+      }
+      return cleanVariant;
+    }
+
+    return 'Standar';
+  }
+
+  static String _stripUkuranPrefix(String text) {
+    return text
+        .replaceFirst(RegExp(r'^ukuran\s*:?\s*', caseSensitive: false), '')
+        .trim();
   }
 
   Future<void> addProduct({
@@ -166,7 +242,7 @@ class CartStore extends ChangeNotifier {
           id: localId,
           productId: productId,
           name: name,
-          variant: 'Ukuran $size',
+          variant: formatVariant(size: size),
           imageUrl: imageUrl,
           unitPrice: unitPrice,
           quantity: quantity,

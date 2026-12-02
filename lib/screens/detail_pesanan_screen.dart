@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:url_launcher/url_launcher.dart';
 import '../data/profile_store.dart';
 import '../theme/app_theme.dart';
 import '../utils/responsive.dart';
@@ -32,8 +34,41 @@ class DetailPesananScreen extends StatelessWidget {
     return null;
   }
   bool get _isPaid => order['isPaid'] as bool? ?? false;
-  int get _productSubtotal => _unitPrice * _quantity;
-  int get _total => _productSubtotal + _shippingFee - _voucherDiscount;
+  String get _paymentMethod =>
+      (order['paymentMethod']?.toString() ?? '').trim().isNotEmpty
+      ? order['paymentMethod'].toString().trim()
+      : 'Pembayaran Online';
+
+  List<Map<String, dynamic>> get _items {
+    final raw = order['items'];
+    if (raw is List) {
+      return raw.whereType<Map<String, dynamic>>().toList();
+    }
+    return const [];
+  }
+
+  int get _productSubtotal {
+    if (_items.isNotEmpty) {
+      return _items.fold<int>(0, (sum, item) {
+        final sub = item['subtotal'];
+        if (sub is num) return sum + sub.round();
+        final p = (item['price'] is num) ? (item['price'] as num).round() : 0;
+        final q = (item['quantity'] is num) ? (item['quantity'] as num).toInt() : 1;
+        return sum + (p * q);
+      });
+    }
+    final tp = (order['totalPrice'] as num?)?.toInt();
+    if (tp != null) {
+      return (tp - _shippingFee + _voucherDiscount).clamp(0, tp);
+    }
+    return _unitPrice * _quantity;
+  }
+
+  int get _total {
+    final tp = (order['totalPrice'] as num?)?.toInt();
+    if (tp != null && tp > 0) return tp;
+    return _productSubtotal + _shippingFee - _voucherDiscount;
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -153,6 +188,44 @@ class DetailPesananScreen extends StatelessWidget {
     );
   }
 
+  (String, String) _latestStatusText() {
+    final lower = _status.toLowerCase();
+    if (lower.contains('batal')) {
+      return (
+        'Pesanan Dibatalkan',
+        'Pesanan ini telah dibatalkan.',
+      );
+    }
+    if (lower.contains('selesai') || lower.contains('diterima')) {
+      return (
+        'Pesanan Telah Tiba & Diterima',
+        'Pesanan telah berhasil diserahkan kepada penerima. Terima kasih telah mempercayai karya batik autentik Hamzah Style Official!',
+      );
+    }
+    if (lower.contains('kirim')) {
+      return (
+        'Pesanan Sedang Dalam Pengiriman',
+        'Paket telah diserahkan ke kurir $_courier. Gunakan nomor resi di atas untuk melacak posisi paket di situs resmi kurir.',
+      );
+    }
+    if (lower.contains('menunggu diproses') || lower.contains('sudah dibayar')) {
+      return (
+        'Pembayaran Terverifikasi — Menunggu Diproses',
+        'Pembayaran Anda sudah diterima. Penjual akan segera menyiapkan dan mengemas pesanan Anda.',
+      );
+    }
+    if (lower.contains('diproses')) {
+      return (
+        'Pesanan Sedang Dipersiapkan & Dikemas',
+        'Tim Hamzah Style sedang melakukan Quality Control dan mengemas busana batik Anda dengan eco packaging ramah lingkungan.',
+      );
+    }
+    return (
+      'Menunggu Pembayaran dari Pelanggan',
+      'Silakan selesaikan pembayaran pesanan Anda agar pesanan dapat segera dipersiapkan dan dikirimkan.',
+    );
+  }
+
   Widget _buildCourierAndAddress(BuildContext context) {
     final address = ProfileStore.instance.addresses
         .cast<ProfileAddress?>()
@@ -162,10 +235,14 @@ class DetailPesananScreen extends StatelessWidget {
               ? null
               : ProfileStore.instance.addresses.first,
         );
+    final isCancelled = _status.toLowerCase().contains('batal');
+    final (statusTitle, statusDesc) = _latestStatusText();
+
     return Column(
       children: [
         Container(
-          padding: const EdgeInsets.all(12),
+          width: double.infinity,
+          padding: const EdgeInsets.all(13),
           decoration: BoxDecoration(
             color: AppTheme.bgCard,
             borderRadius: BorderRadius.circular(9),
@@ -173,113 +250,271 @@ class DetailPesananScreen extends StatelessWidget {
               color: AppTheme.borderLight.withValues(alpha: 0.7),
             ),
           ),
-          child: Row(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Icon(
-                Icons.local_shipping_outlined,
-                size: 17,
-                color: AppTheme.primaryDark,
+              Row(
+                children: [
+                  const Icon(
+                    Icons.inventory_2_outlined,
+                    size: 16,
+                    color: AppTheme.primaryDark,
+                  ),
+                  const SizedBox(width: 7),
+                  Text(
+                    'Informasi Pengiriman & Resi',
+                    style: GoogleFonts.plusJakartaSans(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w700,
+                      color: AppTheme.textMain,
+                    ),
+                  ),
+                ],
               ),
-              const SizedBox(width: 8),
-              Expanded(
+              const Padding(
+                padding: EdgeInsets.symmetric(vertical: 10),
+                child: Divider(height: 1, color: AppTheme.borderLight),
+              ),
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Kurir:',
+                          style: GoogleFonts.plusJakartaSans(
+                            fontSize: 9,
+                            color: AppTheme.textSubtle,
+                          ),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          _courier,
+                          style: GoogleFonts.plusJakartaSans(
+                            fontSize: 11,
+                            fontWeight: FontWeight.w700,
+                            color: AppTheme.textMain,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  if (_isPaid && _trackingNumber != null)
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 5,
+                      ),
+                      decoration: BoxDecoration(
+                        color: AppTheme.bgWarm,
+                        borderRadius: BorderRadius.circular(7),
+                        border: Border.all(
+                          color: AppTheme.borderLight.withValues(alpha: 0.8),
+                        ),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(
+                            'NO. RESI: ',
+                            style: GoogleFonts.plusJakartaSans(
+                              fontSize: 9,
+                              fontWeight: FontWeight.w700,
+                              color: AppTheme.textSubtle,
+                            ),
+                          ),
+                          Text(
+                            _trackingNumber!,
+                            style: GoogleFonts.plusJakartaSans(
+                              fontSize: 10,
+                              fontWeight: FontWeight.w700,
+                              color: AppTheme.textMain,
+                            ),
+                          ),
+                          const SizedBox(width: 4),
+                          InkWell(
+                            onTap: () async {
+                              await Clipboard.setData(
+                                ClipboardData(text: _trackingNumber!.trim()),
+                              );
+                              if (!context.mounted) return;
+                              ScaffoldMessenger.of(context)
+                                ..hideCurrentSnackBar()
+                                ..showSnackBar(
+                                  const SnackBar(
+                                    content: Text('Nomor resi disalin.'),
+                                  ),
+                                );
+                            },
+                            borderRadius: BorderRadius.circular(4),
+                            child: const Padding(
+                              padding: EdgeInsets.all(2),
+                              child: Icon(
+                                Icons.copy_outlined,
+                                size: 13,
+                                color: AppTheme.primaryDark,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    )
+                  else if (!isCancelled)
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 5,
+                      ),
+                      decoration: BoxDecoration(
+                        color: AppTheme.bgWarm,
+                        borderRadius: BorderRadius.circular(7),
+                        border: Border.all(
+                          color: AppTheme.borderLight.withValues(alpha: 0.8),
+                        ),
+                      ),
+                      child: Text(
+                        'NO. RESI: Belum tersedia',
+                        style: GoogleFonts.plusJakartaSans(
+                          fontSize: 9,
+                          fontStyle: FontStyle.italic,
+                          color: AppTheme.textSubtle,
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+              const SizedBox(height: 10),
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.all(10),
+                decoration: BoxDecoration(
+                  color: isCancelled
+                      ? AppTheme.errorRed.withValues(alpha: 0.06)
+                      : AppTheme.bgWarm,
+                  borderRadius: BorderRadius.circular(8),
+                  border: Border.all(
+                    color: isCancelled
+                        ? AppTheme.errorRed.withValues(alpha: 0.25)
+                        : AppTheme.borderLight.withValues(alpha: 0.8),
+                  ),
+                ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
+                    Row(
+                      children: [
+                        Container(
+                          width: 6,
+                          height: 6,
+                          decoration: BoxDecoration(
+                            color: isCancelled
+                                ? AppTheme.errorRed
+                                : AppTheme.terracotta,
+                            shape: BoxShape.circle,
+                          ),
+                        ),
+                        const SizedBox(width: 6),
+                        Text(
+                          'STATUS TERKINI',
+                          style: GoogleFonts.plusJakartaSans(
+                            fontSize: 8,
+                            fontWeight: FontWeight.w700,
+                            letterSpacing: 0.8,
+                            color: isCancelled
+                                ? AppTheme.errorRed
+                                : AppTheme.primaryDark,
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 4),
                     Text(
-                      'Kurir Pengiriman',
+                      statusTitle,
                       style: GoogleFonts.plusJakartaSans(
-                        fontSize: 9,
-                        color: AppTheme.textSubtle,
+                        fontSize: 11,
+                        fontWeight: FontWeight.w700,
+                        color: AppTheme.textMain,
                       ),
                     ),
                     const SizedBox(height: 2),
                     Text(
-                      _courier,
+                      statusDesc,
                       style: GoogleFonts.plusJakartaSans(
-                        fontSize: 11,
-                        fontWeight: FontWeight.w700,
-                        color: AppTheme.textMain,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              if (_isPaid && _trackingNumber != null)
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.end,
-                  children: [
-                    Text(
-                      'No. Resi',
-                      style: GoogleFonts.plusJakartaSans(
-                        fontSize: 8,
-                        color: AppTheme.textSubtle,
-                      ),
-                    ),
-                    Text(
-                      _trackingNumber!,
-                      style: GoogleFonts.plusJakartaSans(
-                        fontSize: 9,
-                        fontWeight: FontWeight.w700,
-                        color: AppTheme.textMain,
-                      ),
-                    ),
-                  ],
-                ),
-            ],
-          ),
-        ),
-        const SizedBox(height: 8),
-        Container(
-          width: double.infinity,
-          padding: const EdgeInsets.all(12),
-          decoration: BoxDecoration(
-            color: AppTheme.bgCard,
-            borderRadius: BorderRadius.circular(9),
-            border: Border.all(
-              color: AppTheme.borderLight.withValues(alpha: 0.7),
-            ),
-          ),
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const Icon(
-                Icons.location_on_outlined,
-                size: 16,
-                color: AppTheme.primaryDark,
-              ),
-              const SizedBox(width: 7),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'Alamat Pengiriman',
-                      style: GoogleFonts.plusJakartaSans(
-                        fontSize: 9,
-                        color: AppTheme.textSubtle,
-                      ),
-                    ),
-                    const SizedBox(height: 3),
-                    Text(
-                      address?.recipient ?? ProfileStore.instance.name,
-                      style: GoogleFonts.plusJakartaSans(
-                        fontSize: 11,
-                        fontWeight: FontWeight.w700,
-                        color: AppTheme.textMain,
-                      ),
-                    ),
-                    Text(
-                      address == null
-                          ? 'Alamat belum tersedia'
-                          : '${address.address}\n${address.phone}',
-                      style: GoogleFonts.plusJakartaSans(
-                        fontSize: 9,
+                        fontSize: 9.5,
                         height: 1.4,
                         color: AppTheme.textMuted,
                       ),
                     ),
                   ],
                 ),
+              ),
+              const Padding(
+                padding: EdgeInsets.symmetric(vertical: 10),
+                child: Divider(height: 1, color: AppTheme.borderLight),
+              ),
+              Text(
+                'ALAMAT PENGIRIMAN',
+                style: GoogleFonts.plusJakartaSans(
+                  fontSize: 8.5,
+                  fontWeight: FontWeight.w700,
+                  letterSpacing: 0.8,
+                  color: AppTheme.textSubtle,
+                ),
+              ),
+              const SizedBox(height: 5),
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Icon(
+                    Icons.location_on_outlined,
+                    size: 16,
+                    color: AppTheme.primaryDark,
+                  ),
+                  const SizedBox(width: 7),
+                  Expanded(
+                    child: Builder(
+                      builder: (_) {
+                        final orderRecipient =
+                            (order['customerName']?.toString() ?? '').trim();
+                        final orderPhone =
+                            (order['phone']?.toString() ?? '').trim();
+                        final orderAddress =
+                            (order['address']?.toString() ?? '').trim();
+                        final recipient = orderRecipient.isNotEmpty
+                            ? orderRecipient
+                            : (address?.recipient ?? ProfileStore.instance.name);
+                        final addrText = orderAddress.isNotEmpty
+                            ? '$orderAddress${orderPhone.isNotEmpty ? '\n$orderPhone' : ''}'
+                            : (address == null
+                                  ? 'Alamat belum tersedia'
+                                  : '${address.address}\n${address.phone}');
+                        return Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              recipient,
+                              style: GoogleFonts.plusJakartaSans(
+                                fontSize: 11,
+                                fontWeight: FontWeight.w700,
+                                color: AppTheme.textMain,
+                              ),
+                            ),
+                            Text(
+                              addrText,
+                              style: GoogleFonts.plusJakartaSans(
+                                fontSize: 9.5,
+                                height: 1.4,
+                                color: AppTheme.textMuted,
+                              ),
+                            ),
+                          ],
+                        );
+                      },
+                    ),
+                  ),
+                ],
               ),
             ],
           ),
@@ -290,8 +525,29 @@ class DetailPesananScreen extends StatelessWidget {
             width: double.infinity,
             height: 36,
             child: OutlinedButton.icon(
-              onPressed: () => context.push('/lacak-pesanan', extra: order),
-              icon: const Icon(Icons.route_outlined, size: 15),
+              onPressed: () async {
+                final resi = _trackingNumber!.trim();
+                final k = _courier.toLowerCase();
+                final url = switch (true) {
+                  _ when k.contains('jne') => 'https://www.jne.co.id/tracking-package',
+                  _ when k.contains('j&t') || k.contains('jnt') => 'https://www.jet.co.id/track',
+                  _ when k.contains('sicepat') => 'https://www.sicepat.com/checkAwb',
+                  _ when k.contains('pos') => 'https://www.posindonesia.co.id/id/tracking',
+                  _ when k.contains('tiki') => 'https://www.tiki.id/id/track',
+                  _ when k.contains('anteraja') => 'https://anteraja.id/tracking',
+                  _ when k.contains('ninja') => 'https://www.ninjaxpress.co/id-id/tracking',
+                  _ when k.contains('id express') || k.contains('idx') => 'https://idexpress.com/tracking/',
+                  _ => 'https://cekresi.com/?noresi=${Uri.encodeComponent(resi)}',
+                };
+                final uri = Uri.tryParse(url);
+                if (uri != null &&
+                    await launchUrl(uri, mode: LaunchMode.externalApplication)) {
+                  return;
+                }
+                if (!context.mounted) return;
+                context.push('/lacak-pesanan', extra: order);
+              },
+              icon: const Icon(Icons.open_in_new_rounded, size: 15),
               label: Text(
                 'Lacak Pengiriman',
                 style: GoogleFonts.plusJakartaSans(
@@ -347,73 +603,147 @@ class DetailPesananScreen extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 11),
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              ClipRRect(
-                borderRadius: BorderRadius.circular(7),
-                child: _imageUrl.isEmpty
-                    ? _productFallback()
-                    : Image.network(
-                        _imageUrl,
-                        width: 76,
-                        height: 84,
-                        fit: BoxFit.cover,
-                        errorBuilder: (_, _, _) => _productFallback(),
-                      ),
-              ),
-              const SizedBox(width: 11),
-              Expanded(
-                child: Column(
+          if (_items.isNotEmpty)
+            ..._items.asMap().entries.map((entry) {
+              final idx = entry.key;
+              final item = entry.value;
+              final itemName = item['name']?.toString() ?? 'Produk Batik';
+              final itemImage = item['image_url']?.toString() ?? '';
+              final itemQty = item['quantity'] is num
+                  ? (item['quantity'] as num).toInt()
+                  : 1;
+              final itemPrice = item['price'] is num
+                  ? (item['price'] as num).round()
+                  : 0;
+              return Padding(
+                padding: EdgeInsets.only(top: idx == 0 ? 0 : 10),
+                child: Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(
-                      _productName,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: GoogleFonts.plusJakartaSans(
-                        fontSize: 13,
-                        fontWeight: FontWeight.w700,
-                        color: AppTheme.textMain,
-                      ),
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(7),
+                      child: itemImage.isEmpty
+                          ? _productFallback()
+                          : Image.network(
+                              itemImage,
+                              width: 76,
+                              height: 84,
+                              fit: BoxFit.cover,
+                              errorBuilder: (_, _, _) => _productFallback(),
+                            ),
                     ),
-                    const SizedBox(height: 4),
-                    Text(
-                      _variant,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: GoogleFonts.plusJakartaSans(
-                        fontSize: 10,
-                        color: AppTheme.textSubtle,
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-                    Row(
-                      children: [
-                        Expanded(
-                          child: Text(
-                            _formatPrice(_unitPrice),
-                            style: GoogleFonts.outfit(
-                              fontSize: 14,
+                    const SizedBox(width: 11),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            itemName,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: GoogleFonts.plusJakartaSans(
+                              fontSize: 13,
                               fontWeight: FontWeight.w700,
-                              color: AppTheme.primaryDark,
+                              color: AppTheme.textMain,
                             ),
                           ),
-                        ),
-                        Text(
-                          'x $_quantity',
-                          style: GoogleFonts.plusJakartaSans(
-                            fontSize: 10,
-                            color: AppTheme.textMuted,
+                          const SizedBox(height: 8),
+                          Row(
+                            children: [
+                              Expanded(
+                                child: Text(
+                                  _formatPrice(itemPrice),
+                                  style: GoogleFonts.outfit(
+                                    fontSize: 14,
+                                    fontWeight: FontWeight.w700,
+                                    color: AppTheme.primaryDark,
+                                  ),
+                                ),
+                              ),
+                              Text(
+                                'x $itemQty',
+                                style: GoogleFonts.plusJakartaSans(
+                                  fontSize: 10,
+                                  color: AppTheme.textMuted,
+                                ),
+                              ),
+                            ],
                           ),
-                        ),
-                      ],
+                        ],
+                      ),
                     ),
                   ],
                 ),
-              ),
-            ],
-          ),
+              );
+            })
+          else
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(7),
+                  child: _imageUrl.isEmpty
+                      ? _productFallback()
+                      : Image.network(
+                          _imageUrl,
+                          width: 76,
+                          height: 84,
+                          fit: BoxFit.cover,
+                          errorBuilder: (_, _, _) => _productFallback(),
+                        ),
+                ),
+                const SizedBox(width: 11),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        _productName,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: GoogleFonts.plusJakartaSans(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w700,
+                          color: AppTheme.textMain,
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        _variant,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: GoogleFonts.plusJakartaSans(
+                          fontSize: 10,
+                          color: AppTheme.textSubtle,
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: Text(
+                              _formatPrice(_unitPrice),
+                              style: GoogleFonts.outfit(
+                                fontSize: 14,
+                                fontWeight: FontWeight.w700,
+                                color: AppTheme.primaryDark,
+                              ),
+                            ),
+                          ),
+                          Text(
+                            'x $_quantity',
+                            style: GoogleFonts.plusJakartaSans(
+                              fontSize: 10,
+                              color: AppTheme.textMuted,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
         ],
       ),
     );
@@ -471,16 +801,79 @@ class DetailPesananScreen extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 11),
+          Builder(
+            builder: (_) {
+              final isCancelled = _status.toLowerCase().contains('batal');
+              final payLabel = _isPaid
+                  ? 'Lunas'
+                  : (isCancelled ? 'Dibatalkan' : 'Belum Bayar');
+              final payBg = _isPaid
+                  ? AppTheme.successGreen.withValues(alpha: 0.12)
+                  : (isCancelled
+                        ? AppTheme.errorRed.withValues(alpha: 0.12)
+                        : AppTheme.terracottaLight);
+              final payFg = _isPaid
+                  ? AppTheme.successGreen
+                  : (isCancelled ? AppTheme.errorRed : AppTheme.terracotta);
+              return Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 8,
+                ),
+                decoration: BoxDecoration(
+                  color: AppTheme.bgWarm,
+                  borderRadius: BorderRadius.circular(7),
+                  border: Border.all(
+                    color: AppTheme.borderLight.withValues(alpha: 0.7),
+                  ),
+                ),
+                child: Row(
+                  children: [
+                    const Icon(
+                      Icons.account_balance_wallet_outlined,
+                      size: 14,
+                      color: AppTheme.textMuted,
+                    ),
+                    const SizedBox(width: 7),
+                    Expanded(
+                      child: Text(
+                        'Metode: $_paymentMethod',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: GoogleFonts.plusJakartaSans(
+                          fontSize: 10,
+                          fontWeight: FontWeight.w600,
+                          color: AppTheme.textMain,
+                        ),
+                      ),
+                    ),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 7,
+                        vertical: 3,
+                      ),
+                      decoration: BoxDecoration(
+                        color: payBg,
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      child: Text(
+                        payLabel,
+                        style: GoogleFonts.plusJakartaSans(
+                          fontSize: 9,
+                          fontWeight: FontWeight.w700,
+                          color: payFg,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              );
+            },
+          ),
+          const SizedBox(height: 10),
           _costRow('Subtotal Produk', _formatPrice(_productSubtotal)),
           const SizedBox(height: 7),
           _costRow('Biaya Pengiriman', _formatPrice(_shippingFee)),
-          const SizedBox(height: 7),
-          _costRow(
-            'Voucher Diskon',
-            _voucherDiscount == 0
-                ? _formatPrice(0)
-                : '-${_formatPrice(_voucherDiscount)}',
-          ),
           const Padding(
             padding: EdgeInsets.symmetric(vertical: 10),
             child: Divider(height: 1, color: AppTheme.borderLight),
@@ -578,31 +971,6 @@ class DetailPesananScreen extends StatelessWidget {
                 backgroundColor: AppTheme.primaryBlack,
                 foregroundColor: Colors.white,
                 elevation: 0,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(7),
-                ),
-              ),
-            ),
-          ),
-          const SizedBox(height: 7),
-          SizedBox(
-            width: double.infinity,
-            height: 38,
-            child: OutlinedButton.icon(
-              onPressed: () =>
-                  _showActionNotice(context, 'Bantuan Pesanan & Pengembalian'),
-              icon: const Icon(Icons.support_agent_outlined, size: 15),
-              label: Text(
-                'Bantuan Pesanan & Pengembalian',
-                style: GoogleFonts.plusJakartaSans(
-                  fontSize: 10,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-              style: OutlinedButton.styleFrom(
-                foregroundColor: AppTheme.textMain,
-                backgroundColor: AppTheme.terracottaLight,
-                side: const BorderSide(color: AppTheme.terracottaLight),
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(7),
                 ),

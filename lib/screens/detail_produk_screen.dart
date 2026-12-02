@@ -666,10 +666,78 @@ class _DetailProdukScreenState extends State<DetailProdukScreen> {
       ),
       centerTitle: true,
       actions: [
+        _buildCartActionButton(),
+        const SizedBox(width: 6),
         NotificationButton(
           padding: EdgeInsets.only(right: r.pagePaddingH),
         ),
       ],
+    );
+  }
+
+  Widget _buildCartActionButton() {
+    final count = CartStore.instance.itemCount;
+    return Center(
+      child: SizedBox(
+        width: 40,
+        height: 40,
+        child: Material(
+          color: Colors.transparent,
+          child: InkWell(
+            onTap: () => context.push('/keranjang'),
+            borderRadius: BorderRadius.circular(10),
+            child: Tooltip(
+              message: 'Keranjang',
+              child: Container(
+                decoration: BoxDecoration(
+                  color: AppTheme.inputBg,
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: Stack(
+                  children: [
+                    const Center(
+                      child: Icon(
+                        Icons.shopping_cart_outlined,
+                        size: 20,
+                        color: AppTheme.textMuted,
+                      ),
+                    ),
+                    if (count > 0)
+                      Positioned(
+                        top: 5,
+                        right: 5,
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 4,
+                            vertical: 1,
+                          ),
+                          constraints: const BoxConstraints(
+                            minWidth: 15,
+                            minHeight: 15,
+                          ),
+                          decoration: BoxDecoration(
+                            color: AppTheme.terracotta,
+                            borderRadius: BorderRadius.circular(8),
+                          ),
+                          child: Center(
+                            child: Text(
+                              count > 99 ? '99+' : '$count',
+                              style: GoogleFonts.plusJakartaSans(
+                                fontSize: 8,
+                                fontWeight: FontWeight.w700,
+                                color: Colors.white,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
     );
   }
 
@@ -771,6 +839,9 @@ class _DetailProdukScreenState extends State<DetailProdukScreen> {
   Widget _buildGalleryCard(Responsive r, {required double height}) {
     final images = galleryImages;
     final currentIndex = _selectedImageIndex.clamp(0, images.length - 1);
+    final originalPrice = productData['originalPrice']?.toString();
+    final discountPercent =
+        (productData['discountPercent'] as num?)?.toInt() ?? 0;
 
     return Container(
       height: height,
@@ -815,6 +886,37 @@ class _DetailProdukScreenState extends State<DetailProdukScreen> {
                 ),
               ),
             ),
+
+            if (originalPrice != null && discountPercent > 0)
+              Positioned(
+                top: 12,
+                right: 12,
+                child: Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 4,
+                  ),
+                  decoration: BoxDecoration(
+                    color: AppTheme.errorRed,
+                    borderRadius: BorderRadius.circular(20),
+                    boxShadow: [
+                      BoxShadow(
+                        color: Colors.black.withValues(alpha: 0.15),
+                        blurRadius: 6,
+                        offset: const Offset(0, 2),
+                      ),
+                    ],
+                  ),
+                  child: Text(
+                    'Diskon $discountPercent%',
+                    style: GoogleFonts.plusJakartaSans(
+                      fontSize: 10,
+                      fontWeight: FontWeight.w700,
+                      color: Colors.white,
+                    ),
+                  ),
+                ),
+              ),
 
             // Dots Indicator
             Positioned(
@@ -927,22 +1029,6 @@ class _DetailProdukScreenState extends State<DetailProdukScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Align(
-          alignment: Alignment.centerRight,
-          child: Text(
-            'Stok: ${productData['stock'] ?? 12} ${productData['status'] ?? 'Tersedia'}',
-            style: GoogleFonts.plusJakartaSans(
-              fontSize: r.fontXs,
-              color:
-                  (productData['stock'] is int &&
-                      (productData['stock'] as int) <= 0)
-                  ? AppTheme.errorRed
-                  : AppTheme.successGreen,
-              fontWeight: FontWeight.w600,
-            ),
-          ),
-        ),
-        SizedBox(height: r.spacingSm),
         Text(
           name,
           style: GoogleFonts.outfit(
@@ -1047,19 +1133,21 @@ class _DetailProdukScreenState extends State<DetailProdukScreen> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                'Harga Spesial:',
+                'HARGA',
                 style: GoogleFonts.plusJakartaSans(
                   fontSize: r.fontXs,
+                  fontWeight: FontWeight.w700,
+                  letterSpacing: 1.2,
                   color: AppTheme.textSubtle,
                 ),
               ),
               const SizedBox(height: 2),
               Text(
                 price,
-                style: GoogleFonts.outfit(
+                style: GoogleFonts.plusJakartaSans(
                   fontSize: r.val(xs: 20.0, sm: 24.0, md: 26.0, lg: 30.0),
                   fontWeight: FontWeight.w800,
-                  color: AppTheme.terracotta,
+                  color: AppTheme.textMain,
                 ),
               ),
             ],
@@ -1068,24 +1156,25 @@ class _DetailProdukScreenState extends State<DetailProdukScreen> {
             Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 6,
-                    vertical: 2,
-                  ),
-                  decoration: BoxDecoration(
-                    color: AppTheme.errorRed.withValues(alpha: 0.1),
-                    borderRadius: BorderRadius.circular(4),
-                  ),
-                  child: Text(
-                    'HEMAT 18%',
-                    style: GoogleFonts.plusJakartaSans(
-                      fontSize: 10,
-                      fontWeight: FontWeight.w700,
-                      color: AppTheme.errorRed,
+                if (((productData['discountPercent'] as num?)?.toInt() ?? 0) > 0)
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 6,
+                      vertical: 2,
+                    ),
+                    decoration: BoxDecoration(
+                      color: AppTheme.errorRed.withValues(alpha: 0.1),
+                      borderRadius: BorderRadius.circular(4),
+                    ),
+                    child: Text(
+                      'Diskon ${productData['discountPercent']}%',
+                      style: GoogleFonts.plusJakartaSans(
+                        fontSize: 10,
+                        fontWeight: FontWeight.w700,
+                        color: AppTheme.errorRed,
+                      ),
                     ),
                   ),
-                ),
                 const SizedBox(height: 2),
                 Text(
                   originalPrice,

@@ -31,12 +31,14 @@ class ProductService {
     String? search,
     String? category,
     String sort = 'latest',
+    bool? featured,
   }) async {
     final query = <String, String>{
       'sort': sort,
       if (search != null && search.trim().isNotEmpty) 'search': search.trim(),
       if (category != null && category.isNotEmpty && category != 'Semua')
         'category': category,
+      if (featured != null && featured) 'featured': '1',
     };
 
     final res = await ApiClient.instance.get(
@@ -83,6 +85,15 @@ class ProductService {
         ? (raw['price'] as num)
         : num.tryParse(raw['price']?.toString() ?? '0') ?? 0;
 
+    final rawOrig = raw['original_price'] ?? raw['harga_coret'];
+    final numOriginalPrice = (rawOrig is num)
+        ? rawOrig
+        : num.tryParse(rawOrig?.toString() ?? '0') ?? 0;
+    final hasDiscount = numOriginalPrice > numPrice && numOriginalPrice > 0;
+    final discountPercent = hasDiscount
+        ? (((numOriginalPrice - numPrice) / numOriginalPrice) * 100).round()
+        : 0;
+
     final ratingVal = (raw['rating'] is num)
         ? (raw['rating'] as num).toDouble()
         : double.tryParse(raw['rating']?.toString() ?? '0') ?? 0;
@@ -104,6 +115,11 @@ class ProductService {
       'category': _categoryName(raw),
       'price': ApiConfig.formatRupiah(numPrice),
       'rawPrice': numPrice,
+      'originalPrice': hasDiscount
+          ? ApiConfig.formatRupiah(numOriginalPrice)
+          : null,
+      'rawOriginalPrice': hasDiscount ? numOriginalPrice : null,
+      'discountPercent': discountPercent,
       'stock': raw['stock'] ?? 0,
       'status': raw['status']?.toString() ?? 'Tersedia',
       'description': raw['description']?.toString() ?? '',

@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:url_launcher/url_launcher.dart';
 import '../data/profile_store.dart';
 import '../services/api_client.dart';
 import '../services/api_config.dart';
@@ -202,36 +204,44 @@ class _PesananScreenState extends State<PesananScreen> {
 
     // Status sesuai kontrak backend (OrderController::formatOrder).
     // - index 1: belum dibayar → bayar / batalkan
-    // - index 2: menunggu diproses → lihat detail / batalkan
-    // - index 3: diproses → lihat detail / batalkan
-    // - index 4: dikirim → terima barang / lacak
-    // - index 5: selesai → ulasan
-    // Order yang sudah dibatalkan tidak menawarkan aksi bayar/batal.
+    // - index 2: menunggu diproses → lihat detail
+    // - index 3: diproses → lihat detail
+    // - index 4: dikirim → pesanan diterima / lacak pengiriman
+    // - index 5: selesai → beri ulasan / lihat detail
     final isCancelled = status.toLowerCase().contains('batal');
     final cancelRequested = raw['cancel_requested'] == true;
     final primaryAction = isCancelled
-        ? 'Lihat Detail'
+        ? 'Beli Lagi'
         : switch (statusIndex) {
             1 => 'Bayar Sekarang',
-            4 => 'Terima Barang',
+            4 => 'Pesanan Diterima',
             5 => hasReview ? 'Ulasan Terkirim' : 'Beri Ulasan',
             _ => 'Lihat Detail',
           };
     final secondaryAction = isCancelled
-        ? 'Beli Lagi'
+        ? 'Lihat Detail'
         : switch (statusIndex) {
             1 => 'Batalkan',
-            2 => cancelRequested ? 'Menunggu Persetujuan' : 'Batalkan',
-            3 => cancelRequested ? 'Menunggu Persetujuan' : 'Batalkan',
             4 => 'Lacak Pengiriman',
-            _ => 'Lihat Detail',
+            5 => 'Lihat Detail',
+            _ => '',
           };
+
+    final rawAddress = raw['address']?.toString() ?? '';
+    final cleanAddress = rawAddress
+        .replaceAll(RegExp(r'\[Kurir:.*?\]', caseSensitive: false), '')
+        .replaceAll(RegExp(r'[\s,•\-]+$'), '')
+        .trim();
 
     return _OrderData(
       id: raw['id'] is int ? raw['id'] as int : int.tryParse('${raw['id']}'),
       orderNumber: raw['code']?.toString() ?? 'ORD',
       date: createdAt.isNotEmpty ? createdAt : 'Baru saja',
       status: status,
+      customerName: raw['customer_name']?.toString() ?? '',
+      phone: raw['phone']?.toString() ?? '',
+      address: cleanAddress,
+      items: items,
       productName: firstItem['name']?.toString() ?? 'Pesanan Batik',
       variant: items.length > 1
           ? '+ ${items.length - 1} produk lainnya'
@@ -256,6 +266,7 @@ class _PesananScreenState extends State<PesananScreen> {
       orderedAt: createdAt.isNotEmpty ? createdAt : 'Baru saja',
       courier: courier,
       trackingNumber: tracking,
+      paymentMethod: raw['payment_method']?.toString() ?? 'Pembayaran Online',
       shippingFee: shippingCost,
       voucherDiscount: 0,
     );
@@ -521,51 +532,68 @@ class _PesananScreenState extends State<PesananScreen> {
             _ => AppTheme.textMuted,
           };
 
-    return Container(
-      padding: const EdgeInsets.fromLTRB(10, 9, 10, 10),
-      decoration: BoxDecoration(
-        color: AppTheme.bgCard,
+    return Material(
+      color: AppTheme.bgCard,
+      borderRadius: BorderRadius.circular(10),
+      child: InkWell(
         borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: AppTheme.borderLight.withValues(alpha: 0.65)),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
+        onTap: () => context.push(
+          '/detail-pesanan',
+          extra: _buildOrderExtra(order),
+        ),
+        child: Container(
+          padding: const EdgeInsets.fromLTRB(10, 9, 10, 10),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(10),
+            border: Border.all(
+              color: AppTheme.borderLight.withValues(alpha: 0.65),
+            ),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Icon(Icons.circle, size: 5, color: AppTheme.textSubtle),
-              const SizedBox(width: 5),
-              Expanded(
-                child: Text(
-                  order.statusIndex == 3
-                      ? '#${order.orderNumber}  •  ${order.date}'
-                      : order.date,
-                  style: GoogleFonts.plusJakartaSans(
-                    fontSize: 9,
+              Row(
+                children: [
+                  Icon(Icons.circle, size: 5, color: AppTheme.textSubtle),
+                  const SizedBox(width: 5),
+                  Expanded(
+                    child: Text(
+                      '#${order.orderNumber}  •  ${order.date}',
+                      style: GoogleFonts.plusJakartaSans(
+                        fontSize: 9,
+                        color: AppTheme.textSubtle,
+                      ),
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 4,
+                    ),
+                    decoration: BoxDecoration(
+                      color: order.statusIndex == 1
+                          ? AppTheme.terracottaLight
+                          : AppTheme.inputBg,
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: Text(
+                      order.status,
+                      style: GoogleFonts.plusJakartaSans(
+                        fontSize: 9,
+                        fontWeight: FontWeight.w600,
+                        color: statusColor,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 2),
+                  Icon(
+                    Icons.chevron_right_rounded,
+                    size: 16,
                     color: AppTheme.textSubtle,
                   ),
-                  overflow: TextOverflow.ellipsis,
-                ),
+                ],
               ),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                decoration: BoxDecoration(
-                  color: order.statusIndex == 1
-                      ? AppTheme.terracottaLight
-                      : AppTheme.inputBg,
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: Text(
-                  order.status,
-                  style: GoogleFonts.plusJakartaSans(
-                    fontSize: 9,
-                    fontWeight: FontWeight.w600,
-                    color: statusColor,
-                  ),
-                ),
-              ),
-            ],
-          ),
           const SizedBox(height: 8),
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -660,15 +688,51 @@ class _PesananScreenState extends State<PesananScreen> {
                 ),
                 const SizedBox(width: 5),
                 Expanded(
-                  child: Text(
-                    order.notice,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: GoogleFonts.plusJakartaSans(
-                      fontSize: 9,
-                      fontWeight: FontWeight.w600,
-                      color: statusColor,
-                    ),
+                  child: Row(
+                    children: [
+                      Flexible(
+                        child: Text(
+                          order.notice,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: GoogleFonts.plusJakartaSans(
+                            fontSize: 9,
+                            fontWeight: FontWeight.w600,
+                            color: statusColor,
+                          ),
+                        ),
+                      ),
+                      if (order.trackingNumber != null &&
+                          order.trackingNumber!.trim().isNotEmpty) ...[
+                        const SizedBox(width: 4),
+                        InkWell(
+                          onTap: () async {
+                            await Clipboard.setData(
+                              ClipboardData(
+                                text: order.trackingNumber!.trim(),
+                              ),
+                            );
+                            if (!context.mounted) return;
+                            ScaffoldMessenger.of(context)
+                              ..hideCurrentSnackBar()
+                              ..showSnackBar(
+                                const SnackBar(
+                                  content: Text('Nomor resi disalin.'),
+                                ),
+                              );
+                          },
+                          borderRadius: BorderRadius.circular(4),
+                          child: Padding(
+                            padding: const EdgeInsets.all(2),
+                            child: Icon(
+                              Icons.copy_outlined,
+                              size: 13,
+                              color: statusColor,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ],
                   ),
                 ),
                 if (order.noticeDetail.isNotEmpty)
@@ -690,15 +754,17 @@ class _PesananScreenState extends State<PesananScreen> {
           const SizedBox(height: 7),
           Row(
             children: [
-              Expanded(
-                child: _actionButton(
-                  context,
-                  order.secondaryAction,
-                  order: order,
-                  outlined: true,
+              if (order.secondaryAction.isNotEmpty) ...[
+                Expanded(
+                  child: _actionButton(
+                    context,
+                    order.secondaryAction,
+                    order: order,
+                    outlined: true,
+                  ),
                 ),
-              ),
-              const SizedBox(width: 7),
+                const SizedBox(width: 7),
+              ],
               Expanded(
                 child: _actionButton(
                   context,
@@ -711,7 +777,35 @@ class _PesananScreenState extends State<PesananScreen> {
           ),
         ],
       ),
+        ),
+      ),
     );
+  }
+
+  Map<String, dynamic> _buildOrderExtra(_OrderData order) {
+    return <String, dynamic>{
+      'orderId': order.id,
+      'orderNumber': order.orderNumber,
+      'customerName': order.customerName,
+      'phone': order.phone,
+      'address': order.address,
+      'items': order.items,
+      'productName': order.productName,
+      'productId': order.productId,
+      'variant': order.variant,
+      'price': order.price,
+      'totalPrice': order.price,
+      'quantity': order.quantity,
+      'imageUrl': order.imageUrl,
+      'status': order.status,
+      'orderedAt': order.orderedAt,
+      'courier': order.courier,
+      'trackingNumber': order.trackingNumber,
+      'paymentMethod': order.paymentMethod,
+      'isPaid': order.statusIndex > 1,
+      'shippingFee': order.shippingFee,
+      'voucherDiscount': order.voucherDiscount,
+    };
   }
 
   Widget _actionButton(
@@ -724,15 +818,16 @@ class _PesananScreenState extends State<PesananScreen> {
     final isDetailAction = label == 'Lihat Detail';
     final isTrackingAction = label == 'Lacak Pengiriman';
     final isPayAction = label == 'Bayar Sekarang';
-    final isConfirmAction = label == 'Terima Barang';
+    final isConfirmAction =
+        label == 'Pesanan Diterima' || label == 'Terima Barang';
     final isCancelAction = label == 'Batalkan';
     final isBuyAgain = label == 'Beli Lagi';
     final isCompletedReview = label == 'Ulasan Terkirim';
     final isWaitingApproval = label == 'Menunggu Persetujuan';
     final icon = switch (label) {
       'Bayar Sekarang' => Icons.arrow_forward_rounded,
-      'Lacak Pengiriman' => Icons.local_shipping_outlined,
-      'Terima Barang' => Icons.check_circle_outline_rounded,
+      'Lacak Pengiriman' => Icons.open_in_new_rounded,
+      'Pesanan Diterima' || 'Terima Barang' => Icons.check_circle_outline_rounded,
       'Batalkan' => Icons.cancel_outlined,
       'Menunggu Persetujuan' => Icons.hourglass_top_rounded,
       'Beri Ulasan' => Icons.rate_review_outlined,
@@ -742,25 +837,7 @@ class _PesananScreenState extends State<PesananScreen> {
       _ => Icons.receipt_long_outlined,
     };
 
-    final orderExtra = order == null
-        ? null
-        : <String, dynamic>{
-            'orderId': order.id,
-            'orderNumber': order.orderNumber,
-            'productName': order.productName,
-            'productId': order.productId,
-            'variant': order.variant,
-            'price': order.price,
-            'quantity': order.quantity,
-            'imageUrl': order.imageUrl,
-            'status': order.status,
-            'orderedAt': order.orderedAt,
-            'courier': order.courier,
-            'trackingNumber': order.trackingNumber,
-            'isPaid': order.statusIndex > 1,
-            'shippingFee': order.shippingFee,
-            'voucherDiscount': order.voucherDiscount,
-          };
+    final orderExtra = order == null ? null : _buildOrderExtra(order);
 
     return SizedBox(
       height: 34,
@@ -783,7 +860,7 @@ class _PesananScreenState extends State<PesananScreen> {
             : isDetailAction && order != null
             ? () => context.push('/detail-pesanan', extra: orderExtra)
             : isTrackingAction && order != null
-            ? () => context.push('/lacak-pesanan', extra: orderExtra)
+            ? () => _openCourierTracking(order, orderExtra!)
             : isConfirmAction && order != null
             ? () => _confirmReceived(order)
             : isCancelAction && order != null
@@ -897,6 +974,38 @@ class _PesananScreenState extends State<PesananScreen> {
     );
   }
 
+  Future<void> _openCourierTracking(
+    _OrderData order,
+    Map<String, dynamic> orderExtra,
+  ) async {
+    final resi = order.trackingNumber?.trim() ?? '';
+    if (resi.isEmpty) {
+      if (!mounted) return;
+      context.push('/lacak-pesanan', extra: orderExtra);
+      return;
+    }
+
+    final k = order.courier.toLowerCase();
+    final url = switch (true) {
+      _ when k.contains('jne') => 'https://www.jne.co.id/tracking-package',
+      _ when k.contains('j&t') || k.contains('jnt') => 'https://www.jet.co.id/track',
+      _ when k.contains('sicepat') => 'https://www.sicepat.com/checkAwb',
+      _ when k.contains('pos') => 'https://www.posindonesia.co.id/id/tracking',
+      _ when k.contains('tiki') => 'https://www.tiki.id/id/track',
+      _ when k.contains('anteraja') => 'https://anteraja.id/tracking',
+      _ when k.contains('ninja') => 'https://www.ninjaxpress.co/id-id/tracking',
+      _ when k.contains('id express') || k.contains('idx') => 'https://idexpress.com/tracking/',
+      _ => 'https://cekresi.com/?noresi=${Uri.encodeComponent(resi)}',
+    };
+    final uri = Uri.tryParse(url);
+    if (uri != null &&
+        await launchUrl(uri, mode: LaunchMode.externalApplication)) {
+      return;
+    }
+    if (!mounted) return;
+    context.push('/lacak-pesanan', extra: orderExtra);
+  }
+
   String _formatPrice(int price) => ApiConfig.formatRupiah(price);
 }
 
@@ -905,6 +1014,10 @@ class _OrderData {
   final String orderNumber;
   final String date;
   final String status;
+  final String customerName;
+  final String phone;
+  final String address;
+  final List<Map<String, dynamic>> items;
   final String productName;
   final String variant;
   final int price;
@@ -923,6 +1036,7 @@ class _OrderData {
   final String orderedAt;
   final String courier;
   final String? trackingNumber;
+  final String paymentMethod;
   final int shippingFee;
   final int voucherDiscount;
 
@@ -931,6 +1045,10 @@ class _OrderData {
     required this.orderNumber,
     required this.date,
     required this.status,
+    required this.customerName,
+    required this.phone,
+    required this.address,
+    required this.items,
     required this.productName,
     required this.variant,
     required this.price,
@@ -949,6 +1067,7 @@ class _OrderData {
     required this.orderedAt,
     required this.courier,
     required this.trackingNumber,
+    required this.paymentMethod,
     required this.shippingFee,
     required this.voucherDiscount,
   });
