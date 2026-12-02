@@ -17,6 +17,7 @@ import '../screens/profil_screen.dart';
 import '../screens/profil_subscreens.dart';
 import '../screens/register_screen.dart';
 import '../screens/reset_password_screen.dart';
+import '../screens/ulasan_produk_screen.dart';
 import '../services/api_client.dart';
 import '../widgets/app_back_scope.dart';
 
@@ -181,6 +182,12 @@ class AppRouter {
           final extra = _extraMap(state.extra);
           return DetailProdukScreen(product: extra);
         },
+      ),
+      GoRoute(
+        path: '/ulasan-produk',
+        name: 'ulasan-produk',
+        builder: (context, state) =>
+            UlasanProdukScreen(product: _extraMap(state.extra) ?? const {}),
       ),
     ],
   );

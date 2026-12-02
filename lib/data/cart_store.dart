@@ -5,7 +5,7 @@ import '../services/cart_service.dart';
 class CartItem {
   final String id;
   final int? cartItemId;
-  final int? productId;
+  final Object? productId;
   final String name;
   final String variant;
   final String imageUrl;
@@ -111,9 +111,7 @@ class CartStore extends ChangeNotifier {
               cartItemId: raw['id'] is int
                   ? raw['id'] as int
                   : int.tryParse('${raw['id']}'),
-              productId: raw['product_id'] is int
-                  ? raw['product_id'] as int
-                  : int.tryParse('${raw['product_id']}'),
+              productId: CartStore.parseProductId(raw['product_id']),
               name: raw['name']?.toString() ?? 'Produk Batik',
               variant: formattedVariant,
               imageUrl: raw['image_url']?.toString() ?? '',
@@ -210,8 +208,16 @@ class CartStore extends ChangeNotifier {
         .trim();
   }
 
+  static Object? parseProductId(Object? raw) {
+    if (raw == null) return null;
+    if (raw is int) return raw;
+    final str = raw.toString().trim();
+    if (str.isEmpty || str == 'null') return null;
+    return int.tryParse(str) ?? str;
+  }
+
   Future<void> addProduct({
-    required int? productId,
+    required Object? productId,
     required String name,
     required String size,
     required String imageUrl,

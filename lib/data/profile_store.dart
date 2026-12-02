@@ -161,6 +161,11 @@ class ProfileStore extends ChangeNotifier {
     notifyListeners();
   }
 
+  void clearPhoto() {
+    photoBytes = null;
+    notifyListeners();
+  }
+
   Future<void> syncAddressesFromServer() async {
     final token = await ApiClient.instance.getToken();
     if (token == null || token.isEmpty) return;

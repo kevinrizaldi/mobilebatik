@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:image_picker/image_picker.dart';
+import '../data/cart_store.dart';
 import '../data/profile_store.dart';
 import '../services/api_client.dart';
 import '../services/order_service.dart';
@@ -661,7 +662,7 @@ class _BeriUlasanScreenState extends State<BeriUlasanScreen> {
     try {
       final res = await OrderService.instance.submitReview(
         orderId: orderId,
-        productId: int.tryParse('${widget.order['productId'] ?? ''}'),
+        productId: CartStore.parseProductId(widget.order['productId']),
         rating: _rating,
         comment: _reviewController.text.trim(),
         tags: _selectedTags.toList(),

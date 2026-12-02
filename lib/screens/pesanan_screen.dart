@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:url_launcher/url_launcher.dart';
+import '../data/cart_store.dart';
 import '../data/profile_store.dart';
 import '../services/api_client.dart';
 import '../services/api_config.dart';
@@ -249,9 +250,7 @@ class _PesananScreenState extends State<PesananScreen> {
       price: totalPrice,
       quantity: totalQty > 0 ? totalQty : 1,
       imageUrl: firstItem['image_url']?.toString() ?? '',
-      productId: firstItem['product_id'] is int
-          ? firstItem['product_id'] as int
-          : int.tryParse('${firstItem['product_id']}'),
+      productId: CartStore.parseProductId(firstItem['product_id']),
       notice: tracking != null && tracking.isNotEmpty
           ? 'Resi: $tracking'
           : 'Metode: ${raw['payment_method'] ?? '-'}',
@@ -1023,7 +1022,7 @@ class _OrderData {
   final int price;
   final int quantity;
   final String imageUrl;
-  final int? productId;
+  final Object? productId;
   final String notice;
   final String noticeDetail;
   final String primaryAction;
