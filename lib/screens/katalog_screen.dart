@@ -202,36 +202,39 @@ class _KatalogScreenState extends State<KatalogScreen> {
               Wrap(
                 spacing: 8,
                 runSpacing: 8,
-                children: [
-                  'Semua Harga',
-                  '< Rp 200.000',
-                  'Rp 200rb - Rp 400rb',
-                  '> Rp 400.000',
-                ].map((range) {
-                  final active = _selectedPriceRange == range;
-                  return ChoiceChip(
-                    label: Text(
-                      range,
-                      style: GoogleFonts.plusJakartaSans(
-                        fontSize: r.fontSm,
-                        fontWeight: active ? FontWeight.w600 : FontWeight.w400,
-                        color: active ? Colors.white : AppTheme.textMain,
-                      ),
-                    ),
-                    selected: active,
-                    selectedColor: AppTheme.primaryBlack,
-                    backgroundColor: Colors.white,
-                    side: BorderSide(
-                      color: active
-                          ? AppTheme.primaryBlack
-                          : AppTheme.borderLight,
-                    ),
-                    onSelected: (_) {
-                      setState(() => _selectedPriceRange = range);
-                      Navigator.pop(ctx);
-                    },
-                  );
-                }).toList(),
+                children:
+                    [
+                      'Semua Harga',
+                      '< Rp 200.000',
+                      'Rp 200rb - Rp 400rb',
+                      '> Rp 400.000',
+                    ].map((range) {
+                      final active = _selectedPriceRange == range;
+                      return ChoiceChip(
+                        label: Text(
+                          range,
+                          style: GoogleFonts.plusJakartaSans(
+                            fontSize: r.fontSm,
+                            fontWeight: active
+                                ? FontWeight.w600
+                                : FontWeight.w400,
+                            color: active ? Colors.white : AppTheme.textMain,
+                          ),
+                        ),
+                        selected: active,
+                        selectedColor: AppTheme.primaryBlack,
+                        backgroundColor: Colors.white,
+                        side: BorderSide(
+                          color: active
+                              ? AppTheme.primaryBlack
+                              : AppTheme.borderLight,
+                        ),
+                        onSelected: (_) {
+                          setState(() => _selectedPriceRange = range);
+                          Navigator.pop(ctx);
+                        },
+                      );
+                    }).toList(),
               ),
               SizedBox(height: r.spacingMd),
               Text(
@@ -308,11 +311,7 @@ class _KatalogScreenState extends State<KatalogScreen> {
           subtitleFontSize: r.fontXs,
           spacing: r.spacingSm,
         ),
-        actions: [
-          NotificationButton(
-            padding: EdgeInsets.only(right: pad),
-          ),
-        ],
+        actions: [NotificationButton(padding: EdgeInsets.only(right: pad))],
       ),
       body: Column(
         children: [
@@ -775,19 +774,6 @@ class _KatalogProductCard extends StatelessWidget {
                                 ),
                               ),
                             ],
-                          ),
-                        ),
-                        Container(
-                          width: 26,
-                          height: 26,
-                          decoration: BoxDecoration(
-                            color: AppTheme.primaryDark,
-                            borderRadius: BorderRadius.circular(6),
-                          ),
-                          child: Icon(
-                            Icons.add_shopping_cart_rounded,
-                            size: 14,
-                            color: Colors.white,
                           ),
                         ),
                       ],

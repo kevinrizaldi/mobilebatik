@@ -51,6 +51,32 @@ class AuthService {
     return res;
   }
 
+  Future<Map<String, dynamic>> sendPasswordResetLink(String email) {
+    return ApiClient.instance.post(
+      '/forgot-password',
+      auth: false,
+      body: {'email': email.trim()},
+    );
+  }
+
+  Future<Map<String, dynamic>> resetPassword({
+    required String email,
+    required String token,
+    required String password,
+    required String passwordConfirmation,
+  }) {
+    return ApiClient.instance.post(
+      '/reset-password',
+      auth: false,
+      body: {
+        'email': email.trim(),
+        'token': token,
+        'password': password,
+        'password_confirmation': passwordConfirmation,
+      },
+    );
+  }
+
   Future<Map<String, dynamic>> register({
     required String name,
     required String email,

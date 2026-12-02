@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../services/api_client.dart';
+import '../services/auth_service.dart';
 import '../theme/app_theme.dart';
 import '../utils/responsive.dart';
 import '../widgets/batik_header_logo.dart';
@@ -19,31 +20,21 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
   final _emailController = TextEditingController();
   bool _isLoading = false;
 
-  void _handleSendReset() async {
+  Future<void> _handleSendReset() async {
     if (!_formKey.currentState!.validate()) return;
 
     setState(() => _isLoading = true);
-
     try {
-      await ApiClient.instance.post(
-        '/forgot-password',
-        body: {'email': _emailController.text.trim()},
-        auth: false,
-      );
-
+      await AuthService.instance.sendPasswordResetLink(_emailController.text);
       if (!mounted) return;
-
-      // Langsung navigate ke halaman input OTP, bawa email
-      context.push('/otp-verification', extra: {
-        'email': _emailController.text.trim(),
-      });
+      context.push(
+        '/otp-verification',
+        extra: {'email': _emailController.text.trim()},
+      );
     } on ApiException catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(e.message),
-          backgroundColor: AppTheme.errorRed,
-        ),
+        SnackBar(content: Text(e.message), backgroundColor: AppTheme.errorRed),
       );
     } finally {
       if (mounted) setState(() => _isLoading = false);
@@ -295,8 +286,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
                           ),
                         ),
                         const TextSpan(
-                          text:
-                              ' jika kode OTP belum diterima dalam 2 menit.',
+                          text: ' jika kode OTP belum diterima dalam 2 menit.',
                         ),
                       ],
                     ),
