@@ -6,6 +6,7 @@ import '../services/api_client.dart';
 import '../services/product_service.dart';
 import '../theme/app_theme.dart';
 import '../utils/responsive.dart';
+import '../widgets/bottom_nav_bar.dart';
 import '../widgets/full_screen_image_viewer.dart';
 import '../widgets/notification_button.dart';
 
@@ -101,7 +102,9 @@ class _DetailProdukScreenState extends State<DetailProdukScreen> {
 
   void _syncSizesSelection() {
     final available = _sizes;
-    if (_isKainCategory || (available.length == 1 && available.first.toLowerCase() == 'all size')) {
+    if (_isKainCategory ||
+        (available.length == 1 &&
+            available.first.toLowerCase() == 'all size')) {
       _selectedSize = available.isNotEmpty ? available.first : 'All Size';
       _sizeError = null;
       return;
@@ -148,9 +151,7 @@ class _DetailProdukScreenState extends State<DetailProdukScreen> {
         backgroundColor: AppTheme.errorRed,
         behavior: SnackBarBehavior.floating,
         duration: const Duration(seconds: 2),
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(10),
-        ),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
       ),
     );
     return false;
@@ -179,10 +180,7 @@ class _DetailProdukScreenState extends State<DetailProdukScreen> {
       try {
         final all = await ProductService.instance.fetchProducts();
         if (mounted && all.isNotEmpty) {
-          final fallback = all
-              .where((p) => p['id'] != id)
-              .take(4)
-              .toList();
+          final fallback = all.where((p) => p['id'] != id).take(4).toList();
           if (fallback.isNotEmpty) {
             setState(() {
               _fallbackRelated = fallback;
@@ -625,7 +623,15 @@ class _DetailProdukScreenState extends State<DetailProdukScreen> {
               : _buildMobilePortraitLayout(r);
         },
       ),
-      bottomNavigationBar: isWideScreen ? null : _buildMobileBottomBar(r),
+      bottomNavigationBar: isWideScreen
+          ? const BottomNavBar(currentIndex: 1)
+          : Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                _buildMobileBottomBar(r),
+                const BottomNavBar(currentIndex: 1),
+              ],
+            ),
     );
   }
 
@@ -668,9 +674,7 @@ class _DetailProdukScreenState extends State<DetailProdukScreen> {
       actions: [
         _buildCartActionButton(),
         const SizedBox(width: 6),
-        NotificationButton(
-          padding: EdgeInsets.only(right: r.pagePaddingH),
-        ),
+        NotificationButton(padding: EdgeInsets.only(right: r.pagePaddingH)),
       ],
     );
   }
@@ -1156,7 +1160,8 @@ class _DetailProdukScreenState extends State<DetailProdukScreen> {
             Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                if (((productData['discountPercent'] as num?)?.toInt() ?? 0) > 0)
+                if (((productData['discountPercent'] as num?)?.toInt() ?? 0) >
+                    0)
                   Container(
                     padding: const EdgeInsets.symmetric(
                       horizontal: 6,
@@ -1219,7 +1224,11 @@ class _DetailProdukScreenState extends State<DetailProdukScreen> {
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                const Icon(Icons.texture_rounded, size: 18, color: AppTheme.primaryBlack),
+                const Icon(
+                  Icons.texture_rounded,
+                  size: 18,
+                  color: AppTheme.primaryBlack,
+                ),
                 const SizedBox(width: 8),
                 Flexible(
                   child: Text(
@@ -1254,7 +1263,9 @@ class _DetailProdukScreenState extends State<DetailProdukScreen> {
           ? BoxDecoration(
               color: const Color(0xFFFFF5F5),
               borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: AppTheme.errorRed.withValues(alpha: 0.45)),
+              border: Border.all(
+                color: AppTheme.errorRed.withValues(alpha: 0.45),
+              ),
             )
           : null,
       child: Column(
@@ -1329,9 +1340,13 @@ class _DetailProdukScreenState extends State<DetailProdukScreen> {
                       if (_selectedSize.isNotEmpty) {
                         final sizeStock = productData['sizeStock'];
                         final maxStock = sizeStock is Map
-                            ? (sizeStock[_selectedSize] ?? productData['stock'] ?? 0)
+                            ? (sizeStock[_selectedSize] ??
+                                  productData['stock'] ??
+                                  0)
                             : (productData['stock'] ?? 0);
-                        final maxInt = maxStock is int ? maxStock : int.tryParse('$maxStock') ?? 0;
+                        final maxInt = maxStock is int
+                            ? maxStock
+                            : int.tryParse('$maxStock') ?? 0;
                         if (maxInt > 0 && _quantity > maxInt) {
                           _quantity = maxInt;
                         } else if (maxInt <= 0) {
@@ -1345,7 +1360,9 @@ class _DetailProdukScreenState extends State<DetailProdukScreen> {
                       padding: const EdgeInsets.symmetric(vertical: 10),
                       alignment: Alignment.center,
                       decoration: BoxDecoration(
-                        color: isSelected ? AppTheme.terracotta : AppTheme.bgCard,
+                        color: isSelected
+                            ? AppTheme.terracotta
+                            : AppTheme.bgCard,
                         borderRadius: BorderRadius.circular(8),
                         border: Border.all(
                           color: isSelected
@@ -1365,34 +1382,40 @@ class _DetailProdukScreenState extends State<DetailProdukScreen> {
                               ]
                             : null,
                       ),
-                      child: Builder(builder: (context) {
-                        final sizeStock = productData['sizeStock'];
-                        final stockCount = sizeStock is Map ? (sizeStock[size] ?? 0) : 0;
-                        return Column(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Text(
-                              size,
-                              style: GoogleFonts.plusJakartaSans(
-                                fontSize: r.fontSm,
-                                fontWeight: FontWeight.w700,
-                                color: isSelected ? Colors.white : AppTheme.textMain,
-                              ),
-                            ),
-                            if (stockCount is int || stockCount is double)
+                      child: Builder(
+                        builder: (context) {
+                          final sizeStock = productData['sizeStock'];
+                          final stockCount = sizeStock is Map
+                              ? (sizeStock[size] ?? 0)
+                              : 0;
+                          return Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
                               Text(
-                                '$stockCount pcs',
+                                size,
                                 style: GoogleFonts.plusJakartaSans(
-                                  fontSize: r.fontXs,
-                                  fontWeight: FontWeight.w400,
+                                  fontSize: r.fontSm,
+                                  fontWeight: FontWeight.w700,
                                   color: isSelected
-                                      ? Colors.white.withValues(alpha: 0.85)
-                                      : AppTheme.textSubtle,
+                                      ? Colors.white
+                                      : AppTheme.textMain,
                                 ),
                               ),
-                          ],
-                        );
-                      }),
+                              if (stockCount is int || stockCount is double)
+                                Text(
+                                  '$stockCount pcs',
+                                  style: GoogleFonts.plusJakartaSans(
+                                    fontSize: r.fontXs,
+                                    fontWeight: FontWeight.w400,
+                                    color: isSelected
+                                        ? Colors.white.withValues(alpha: 0.85)
+                                        : AppTheme.textSubtle,
+                                  ),
+                                ),
+                            ],
+                          );
+                        },
+                      ),
                     ),
                   ),
                 ),
@@ -1444,20 +1467,26 @@ class _DetailProdukScreenState extends State<DetailProdukScreen> {
                   color: AppTheme.textMain,
                 ),
               ),
-              Builder(builder: (context) {
-                final sizeStock = productData['sizeStock'];
-                final maxStock = sizeStock is Map
-                    ? (sizeStock[_selectedSize] ?? productData['stock'] ?? 0)
-                    : (productData['stock'] ?? 0);
-                final maxInt = maxStock is int ? maxStock : int.tryParse('$maxStock') ?? 0;
-                return Text(
-                  maxInt > 0 ? 'Stok tersedia: $maxInt pcs' : 'Stok habis',
-                  style: GoogleFonts.plusJakartaSans(
-                    fontSize: r.fontXs,
-                    color: maxInt > 0 ? AppTheme.textSubtle : AppTheme.errorRed,
-                  ),
-                );
-              }),
+              Builder(
+                builder: (context) {
+                  final sizeStock = productData['sizeStock'];
+                  final maxStock = sizeStock is Map
+                      ? (sizeStock[_selectedSize] ?? productData['stock'] ?? 0)
+                      : (productData['stock'] ?? 0);
+                  final maxInt = maxStock is int
+                      ? maxStock
+                      : int.tryParse('$maxStock') ?? 0;
+                  return Text(
+                    maxInt > 0 ? 'Stok tersedia: $maxInt pcs' : 'Stok habis',
+                    style: GoogleFonts.plusJakartaSans(
+                      fontSize: r.fontXs,
+                      color: maxInt > 0
+                          ? AppTheme.textSubtle
+                          : AppTheme.errorRed,
+                    ),
+                  );
+                },
+              ),
             ],
           ),
         ),
@@ -1489,38 +1518,46 @@ class _DetailProdukScreenState extends State<DetailProdukScreen> {
                   ),
                 ),
               ),
-              Builder(builder: (context) {
-                final sizeStock = productData['sizeStock'];
-                final maxStock = sizeStock is Map
-                    ? (sizeStock[_selectedSize] ?? productData['stock'] ?? 0)
-                    : (productData['stock'] ?? 0);
-                final maxInt = maxStock is int ? maxStock : int.tryParse('$maxStock') ?? 0;
-                final canAdd = maxInt <= 0 ? false : _quantity < maxInt;
-                return IconButton(
-                  icon: const Icon(Icons.add, size: 16),
-                  color: canAdd ? AppTheme.textMain : AppTheme.textSubtle.withValues(alpha: 0.35),
-                  onPressed: () {
-                    if (canAdd) {
-                      setState(() => _quantity++);
-                    } else {
-                      ScaffoldMessenger.of(context).hideCurrentSnackBar();
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        SnackBar(
-                          content: Text(
-                            maxInt <= 0
-                                ? 'Stok produk ini sedang habis.'
-                                : 'Maksimal pembelian $maxInt pcs sesuai sisa stok.',
-                            style: GoogleFonts.plusJakartaSans(color: Colors.white),
+              Builder(
+                builder: (context) {
+                  final sizeStock = productData['sizeStock'];
+                  final maxStock = sizeStock is Map
+                      ? (sizeStock[_selectedSize] ?? productData['stock'] ?? 0)
+                      : (productData['stock'] ?? 0);
+                  final maxInt = maxStock is int
+                      ? maxStock
+                      : int.tryParse('$maxStock') ?? 0;
+                  final canAdd = maxInt <= 0 ? false : _quantity < maxInt;
+                  return IconButton(
+                    icon: const Icon(Icons.add, size: 16),
+                    color: canAdd
+                        ? AppTheme.textMain
+                        : AppTheme.textSubtle.withValues(alpha: 0.35),
+                    onPressed: () {
+                      if (canAdd) {
+                        setState(() => _quantity++);
+                      } else {
+                        ScaffoldMessenger.of(context).hideCurrentSnackBar();
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          SnackBar(
+                            content: Text(
+                              maxInt <= 0
+                                  ? 'Stok produk ini sedang habis.'
+                                  : 'Maksimal pembelian $maxInt pcs sesuai sisa stok.',
+                              style: GoogleFonts.plusJakartaSans(
+                                color: Colors.white,
+                              ),
+                            ),
+                            backgroundColor: AppTheme.errorRed,
+                            behavior: SnackBarBehavior.floating,
+                            duration: const Duration(seconds: 2),
                           ),
-                          backgroundColor: AppTheme.errorRed,
-                          behavior: SnackBarBehavior.floating,
-                          duration: const Duration(seconds: 2),
-                        ),
-                      );
-                    }
-                  },
-                );
-              }),
+                        );
+                      }
+                    },
+                  );
+                },
+              ),
             ],
           ),
         ),
@@ -1588,7 +1625,8 @@ class _DetailProdukScreenState extends State<DetailProdukScreen> {
         : 'Katun Primissima Halus Benang 60s';
     final category = productData['category']?.toString() ?? '';
     final isKain = category.toLowerCase().contains('kain');
-    final description = productData['description']?.toString().isNotEmpty == true
+    final description =
+        productData['description']?.toString().isNotEmpty == true
         ? productData['description'].toString()
         : 'Koleksi batik berkualitas tinggi yang nyaman dipakai untuk sehari-hari maupun acara formal.';
 
@@ -1715,6 +1753,7 @@ class _DetailProdukScreenState extends State<DetailProdukScreen> {
     final reviews = rawReviews is List
         ? rawReviews.whereType<Map>().toList()
         : <Map>[];
+    final visibleReviews = reviews.take(2).toList();
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -1735,14 +1774,24 @@ class _DetailProdukScreenState extends State<DetailProdukScreen> {
               ),
             ),
             const SizedBox(width: 8),
-            Text(
-              'Lihat Semua',
-              style: GoogleFonts.plusJakartaSans(
-                fontSize: r.fontSm,
-                fontWeight: FontWeight.w600,
-                color: AppTheme.terracotta,
+            if (reviews.isNotEmpty)
+              TextButton(
+                onPressed: () =>
+                    context.push('/ulasan-produk', extra: productData),
+                style: TextButton.styleFrom(
+                  foregroundColor: AppTheme.terracotta,
+                  padding: EdgeInsets.zero,
+                  minimumSize: const Size(0, 32),
+                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                ),
+                child: Text(
+                  'Lihat Semua',
+                  style: GoogleFonts.plusJakartaSans(
+                    fontSize: r.fontSm,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
               ),
-            ),
           ],
         ),
         SizedBox(height: r.spacingSm),
@@ -1755,47 +1804,45 @@ class _DetailProdukScreenState extends State<DetailProdukScreen> {
             ),
           )
         else
-          ...reviews.asMap().entries.map(
-            (entry) {
-              final revIndex = entry.key;
-              final rev = entry.value;
-              final reviewId = rev['id'] ?? revIndex;
+          ...visibleReviews.asMap().entries.map((entry) {
+            final revIndex = entry.key;
+            final rev = entry.value;
+            final reviewId = rev['id'] ?? revIndex;
 
-              final reviewPhotos = <String>[];
-              if (rev['photos'] is List) {
-                reviewPhotos.addAll(
-                  (rev['photos'] as List)
-                      .map((e) => e?.toString() ?? '')
-                      .where((s) => s.isNotEmpty),
-                );
-              }
-              final singleImg = rev['image_path'] ?? rev['image'];
-              if (singleImg != null && singleImg.toString().isNotEmpty) {
-                final sStr = singleImg.toString();
-                if (!reviewPhotos.contains(sStr)) {
-                  reviewPhotos.insert(0, sStr);
-                }
-              }
-
-              return Padding(
-                padding: EdgeInsets.only(bottom: r.spacingSm),
-                child: _reviewCard(
-                  name: (rev['user_name']?.toString().isNotEmpty == true)
-                      ? rev['user_name'].toString()
-                      : 'Pelanggan',
-                  date: _relativeDate(rev['created_at']?.toString()),
-                  rating: rev['rating'] is int
-                      ? rev['rating'] as int
-                      : int.tryParse('${rev['rating']}') ?? 5,
-                  comment: rev['comment']?.toString() ?? '',
-                  photos: reviewPhotos,
-                  variant: '',
-                  r: r,
-                  reviewId: reviewId,
-                ),
+            final reviewPhotos = <String>[];
+            if (rev['photos'] is List) {
+              reviewPhotos.addAll(
+                (rev['photos'] as List)
+                    .map((e) => e?.toString() ?? '')
+                    .where((s) => s.isNotEmpty),
               );
-            },
-          ),
+            }
+            final singleImg = rev['image_path'] ?? rev['image'];
+            if (singleImg != null && singleImg.toString().isNotEmpty) {
+              final sStr = singleImg.toString();
+              if (!reviewPhotos.contains(sStr)) {
+                reviewPhotos.insert(0, sStr);
+              }
+            }
+
+            return Padding(
+              padding: EdgeInsets.only(bottom: r.spacingSm),
+              child: _reviewCard(
+                name: (rev['user_name']?.toString().isNotEmpty == true)
+                    ? rev['user_name'].toString()
+                    : 'Pelanggan',
+                date: _relativeDate(rev['created_at']?.toString()),
+                rating: rev['rating'] is int
+                    ? rev['rating'] as int
+                    : int.tryParse('${rev['rating']}') ?? 5,
+                comment: rev['comment']?.toString() ?? '',
+                photos: reviewPhotos,
+                variant: '',
+                r: r,
+                reviewId: reviewId,
+              ),
+            );
+          }),
       ],
     );
   }
@@ -1806,8 +1853,19 @@ class _DetailProdukScreenState extends State<DetailProdukScreen> {
     try {
       final dt = DateTime.parse(isoString).toLocal();
       const months = [
-        '', 'Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun',
-        'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'
+        '',
+        'Jan',
+        'Feb',
+        'Mar',
+        'Apr',
+        'Mei',
+        'Jun',
+        'Jul',
+        'Agu',
+        'Sep',
+        'Okt',
+        'Nov',
+        'Des',
       ];
       return '${dt.day} ${months[dt.month]} ${dt.year}';
     } catch (_) {
@@ -2036,12 +2094,7 @@ class _DetailProdukScreenState extends State<DetailProdukScreen> {
   // Mobile Bottom Bar (Sticky at bottom for phone portrait)
   Widget _buildMobileBottomBar(Responsive r) {
     return Container(
-      padding: EdgeInsets.fromLTRB(
-        r.pagePaddingH,
-        10,
-        r.pagePaddingH,
-        MediaQuery.of(context).padding.bottom + 10,
-      ),
+      padding: EdgeInsets.fromLTRB(r.pagePaddingH, 10, r.pagePaddingH, 10),
       decoration: BoxDecoration(
         color: AppTheme.bgCard,
         boxShadow: [

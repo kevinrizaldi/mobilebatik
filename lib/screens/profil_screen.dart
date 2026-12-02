@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:image_picker/image_picker.dart';
 import '../data/profile_store.dart';
 import '../services/auth_service.dart';
 import '../theme/app_theme.dart';
@@ -10,7 +12,9 @@ import '../widgets/bottom_nav_bar.dart';
 import '../widgets/notification_button.dart';
 
 class ProfilScreen extends StatefulWidget {
-  const ProfilScreen({super.key});
+  final ImagePicker? imagePicker;
+
+  const ProfilScreen({super.key, this.imagePicker});
 
   @override
   State<ProfilScreen> createState() => _ProfilScreenState();
@@ -38,7 +42,7 @@ class _ProfilScreenState extends State<ProfilScreen> {
         body: ListView(
           padding: EdgeInsets.fromLTRB(r.pagePaddingH, 12, r.pagePaddingH, 24),
           children: [
-            _ProfileCard(profile: profile),
+            _ProfileCard(profile: profile, imagePicker: widget.imagePicker),
             const SizedBox(height: 18),
             _Section(
               title: 'AKTIVITAS & AKUN',
@@ -112,9 +116,7 @@ class _ProfilScreenState extends State<ProfilScreen> {
         subtitleLetterSpacing: 0.5,
       ),
       actions: [
-        NotificationButton(
-          padding: EdgeInsets.only(right: r.pagePaddingH),
-        ),
+        NotificationButton(padding: EdgeInsets.only(right: r.pagePaddingH)),
       ],
     );
   }
@@ -122,7 +124,32 @@ class _ProfilScreenState extends State<ProfilScreen> {
 
 class _ProfileCard extends StatelessWidget {
   final ProfileStore profile;
-  const _ProfileCard({required this.profile});
+  final ImagePicker? imagePicker;
+
+  const _ProfileCard({required this.profile, this.imagePicker});
+
+  Future<void> _pickPhoto(BuildContext context) async {
+    try {
+      final image = await (imagePicker ?? ImagePicker()).pickImage(
+        source: ImageSource.gallery,
+        maxWidth: 1024,
+        maxHeight: 1024,
+        imageQuality: 85,
+      );
+      if (image == null) return;
+      profile.setPhoto(await image.readAsBytes());
+    } on PlatformException catch (error) {
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            error.message ??
+                'Tidak dapat memilih foto profil. Silakan coba lagi.',
+          ),
+        ),
+      );
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -135,18 +162,54 @@ class _ProfileCard extends StatelessWidget {
       ),
       child: Row(
         children: [
-          CircleAvatar(
-            radius: 28,
-            backgroundColor: AppTheme.primaryDark,
-            child: Text(
-              _initials(profile.name),
-              style: GoogleFonts.outfit(
-                fontSize: 18,
-                fontWeight: FontWeight.w700,
-                color: Colors.white,
-                letterSpacing: 0.5,
+          Stack(
+            clipBehavior: Clip.none,
+            children: [
+              CircleAvatar(
+                radius: 28,
+                backgroundColor: AppTheme.primaryDark,
+                backgroundImage: profile.photoBytes == null
+                    ? null
+                    : MemoryImage(profile.photoBytes!),
+                child: profile.photoBytes == null
+                    ? Text(
+                        _initials(profile.name),
+                        style: GoogleFonts.outfit(
+                          fontSize: 18,
+                          fontWeight: FontWeight.w700,
+                          color: Colors.white,
+                          letterSpacing: 0.5,
+                        ),
+                      )
+                    : null,
               ),
-            ),
+              Positioned(
+                right: -2,
+                bottom: -2,
+                child: Tooltip(
+                  message: 'Ubah foto profil',
+                  child: Material(
+                    color: AppTheme.primaryDark,
+                    shape: CircleBorder(
+                      side: const BorderSide(color: Colors.white, width: 2),
+                    ),
+                    child: InkWell(
+                      customBorder: const CircleBorder(),
+                      onTap: () => _pickPhoto(context),
+                      child: const SizedBox(
+                        width: 25,
+                        height: 25,
+                        child: Icon(
+                          Icons.camera_alt_rounded,
+                          size: 12,
+                          color: Colors.white,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ],
           ),
           const SizedBox(width: 12),
           Expanded(
@@ -185,6 +248,33 @@ class _ProfileCard extends StatelessWidget {
                     ),
                   ),
                 ],
+                if (profile.photoBytes != null) ...[
+                  const SizedBox(height: 5),
+                  OutlinedButton.icon(
+                    onPressed: profile.clearPhoto,
+                    icon: const Icon(Icons.delete_outline_rounded, size: 14),
+                    label: Text(
+                      'Hapus foto',
+                      style: GoogleFonts.plusJakartaSans(fontSize: 10),
+                    ),
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: AppTheme.errorRed,
+                      side: BorderSide(
+                        color: AppTheme.errorRed.withValues(alpha: 0.25),
+                      ),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 3,
+                      ),
+                      minimumSize: const Size(0, 28),
+                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                      visualDensity: VisualDensity.compact,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(7),
+                      ),
+                    ),
+                  ),
+                ],
               ],
             ),
           ),
@@ -197,7 +287,12 @@ class _ProfileCard extends StatelessWidget {
     final clean = name.trim();
     if (clean.isEmpty) return 'P';
     final parts = clean.split(RegExp(r'\s+'));
-    final chars = parts.where((p) => p.isNotEmpty).take(2).map((part) => part[0]).join().toUpperCase();
+    final chars = parts
+        .where((p) => p.isNotEmpty)
+        .take(2)
+        .map((part) => part[0])
+        .join()
+        .toUpperCase();
     return chars.isNotEmpty ? chars : 'P';
   }
 }
