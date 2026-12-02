@@ -111,6 +111,7 @@ void main() {
         tester.widget<BottomNavBar>(find.byType(BottomNavBar)).currentIndex,
         1,
       );
+      expect(find.byIcon(Icons.shopping_cart_outlined), findsNothing);
 
       await tester.tap(find.text('+ Keranjang'));
       await tester.pump();

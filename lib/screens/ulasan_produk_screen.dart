@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
 
+import '../services/api_config.dart';
 import '../theme/app_theme.dart';
 import '../utils/responsive.dart';
 import '../widgets/bottom_nav_bar.dart';
@@ -179,7 +180,7 @@ class _CustomerReviewCard extends StatelessWidget {
                   index: photoIndex,
                   allImageUrls: photos,
                   heroTagPrefix: 'product_review_${review['id'] ?? index}',
-                  size: 54,
+                  size: 72,
                 ),
               ),
             ),
@@ -191,19 +192,48 @@ class _CustomerReviewCard extends StatelessWidget {
 
   List<String> get _photos {
     final photos = <String>[];
-    if (review['photos'] is List) {
-      photos.addAll(
-        (review['photos'] as List)
-            .map((photo) => photo?.toString() ?? '')
-            .where((photo) => photo.isNotEmpty),
-      );
+    void addPhoto(dynamic value) {
+      if (value is Map) {
+        value =
+            value['url'] ??
+            value['image_url'] ??
+            value['image_path'] ??
+            value['path'];
+      }
+      final path = value?.toString().trim() ?? '';
+      if (path.isEmpty) return;
+
+      final uri = Uri.tryParse(path);
+      final url = uri != null && uri.hasScheme ? path : _resolvePhotoUrl(path);
+      if (!photos.contains(url)) photos.add(url);
     }
-    final image = review['image_path'] ?? review['image'];
-    if (image != null && image.toString().isNotEmpty) {
-      final url = image.toString();
-      if (!photos.contains(url)) photos.insert(0, url);
+
+    final rawPhotos =
+        review['photos'] ?? review['photo_urls'] ?? review['images'];
+    if (rawPhotos is List) {
+      for (final photo in rawPhotos) {
+        addPhoto(photo);
+      }
+    } else {
+      addPhoto(rawPhotos);
+    }
+
+    for (final key in [
+      'image_path',
+      'image',
+      'image_url',
+      'photo_url',
+      'photo_path',
+    ]) {
+      addPhoto(review[key]);
     }
     return photos;
+  }
+
+  String _resolvePhotoUrl(String path) {
+    final baseUri = Uri.parse(ApiConfig.baseUrl);
+    final rootUri = baseUri.replace(path: '/', query: null, fragment: null);
+    return rootUri.resolve(path.replaceFirst(RegExp(r'^/'), '')).toString();
   }
 
   String _formatDate(String? value) {

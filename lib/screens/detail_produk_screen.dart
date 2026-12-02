@@ -67,18 +67,12 @@ class _DetailProdukScreenState extends State<DetailProdukScreen> {
   @override
   void initState() {
     super.initState();
-    CartStore.instance.addListener(_onCartChanged);
     _syncSizesSelection();
     _loadDetailIfNeeded();
   }
 
-  void _onCartChanged() {
-    if (mounted) setState(() {});
-  }
-
   @override
   void dispose() {
-    CartStore.instance.removeListener(_onCartChanged);
     super.dispose();
   }
 
@@ -672,76 +666,8 @@ class _DetailProdukScreenState extends State<DetailProdukScreen> {
       ),
       centerTitle: true,
       actions: [
-        _buildCartActionButton(),
-        const SizedBox(width: 6),
         NotificationButton(padding: EdgeInsets.only(right: r.pagePaddingH)),
       ],
-    );
-  }
-
-  Widget _buildCartActionButton() {
-    final count = CartStore.instance.itemCount;
-    return Center(
-      child: SizedBox(
-        width: 40,
-        height: 40,
-        child: Material(
-          color: Colors.transparent,
-          child: InkWell(
-            onTap: () => context.push('/keranjang'),
-            borderRadius: BorderRadius.circular(10),
-            child: Tooltip(
-              message: 'Keranjang',
-              child: Container(
-                decoration: BoxDecoration(
-                  color: AppTheme.inputBg,
-                  borderRadius: BorderRadius.circular(10),
-                ),
-                child: Stack(
-                  children: [
-                    const Center(
-                      child: Icon(
-                        Icons.shopping_cart_outlined,
-                        size: 20,
-                        color: AppTheme.textMuted,
-                      ),
-                    ),
-                    if (count > 0)
-                      Positioned(
-                        top: 5,
-                        right: 5,
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 4,
-                            vertical: 1,
-                          ),
-                          constraints: const BoxConstraints(
-                            minWidth: 15,
-                            minHeight: 15,
-                          ),
-                          decoration: BoxDecoration(
-                            color: AppTheme.terracotta,
-                            borderRadius: BorderRadius.circular(8),
-                          ),
-                          child: Center(
-                            child: Text(
-                              count > 99 ? '99+' : '$count',
-                              style: GoogleFonts.plusJakartaSans(
-                                fontSize: 8,
-                                fontWeight: FontWeight.w700,
-                                color: Colors.white,
-                              ),
-                            ),
-                          ),
-                        ),
-                      ),
-                  ],
-                ),
-              ),
-            ),
-          ),
-        ),
-      ),
     );
   }
 
