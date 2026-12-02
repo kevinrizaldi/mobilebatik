@@ -1058,7 +1058,6 @@ class _RegionPickerSheetState extends State<_RegionPickerSheet> {
             final name = (item['city_name'] ?? '').toString();
             final fullName = type.isNotEmpty ? '$type $name' : name;
             final id = int.tryParse(item['city_id']?.toString() ?? '') ?? 0;
-            final postal = item['postal_code']?.toString();
             final isSelected = _selectedCityId == id;
             return ListTile(
               dense: true,
@@ -1071,15 +1070,6 @@ class _RegionPickerSheetState extends State<_RegionPickerSheet> {
                   color: isSelected ? AppTheme.primaryDark : AppTheme.textMain,
                 ),
               ),
-              subtitle: postal != null && postal.isNotEmpty
-                  ? Text(
-                      'Kode Pos: $postal',
-                      style: GoogleFonts.plusJakartaSans(
-                        fontSize: 11,
-                        color: AppTheme.textMuted,
-                      ),
-                    )
-                  : null,
               trailing: isSelected
                   ? const Icon(
                       Icons.check,
@@ -1093,10 +1083,8 @@ class _RegionPickerSheetState extends State<_RegionPickerSheet> {
                   _selectedCityId = id;
                   _selectedDistrict = null;
                   _selectedDistrictId = null;
-                  if (postal != null && postal.isNotEmpty) {
-                    _selectedPostalCode = postal;
-                    _manualPostalController.text = postal;
-                  }
+                  _selectedPostalCode = null;
+                  _manualPostalController.clear();
                   _activeTab = 2;
                 });
                 _searchController.clear();
