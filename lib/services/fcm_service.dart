@@ -2,9 +2,12 @@ import 'dart:convert';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/widgets.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import '../firebase_options.dart';
+import '../router/app_router.dart';
 import 'api_client.dart';
+import 'notification_store.dart';
 
 @pragma('vm:entry-point')
 Future<void> firebaseMessagingBackgroundHandler(RemoteMessage message) async {
@@ -51,8 +54,23 @@ class FcmService {
 
       await _localNotifications.initialize(
         settings: initSettings,
-        onDidReceiveNotificationResponse: (NotificationResponse response) {},
+        onDidReceiveNotificationResponse: (NotificationResponse response) {
+          _handleNotificationTap(rawPayload: response.payload);
+        },
       );
+
+      // Tap notifikasi saat app di background → langsung buka halaman terkait.
+      FirebaseMessaging.onMessageOpenedApp.listen((RemoteMessage message) {
+        _handleNotificationTap(data: message.data);
+      });
+
+      // App dibuka lewat notifikasi (status terminated) → tunda sampai frame pertama.
+      final initialMessage = await _fcm.getInitialMessage();
+      if (initialMessage != null) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          _handleNotificationTap(data: initialMessage.data);
+        });
+      }
 
       // Buat notification channel di Android
       const channel = AndroidNotificationChannel(
@@ -101,6 +119,9 @@ class FcmService {
             payload: jsonEncode(message.data),
           );
         }
+
+        // Notifikasi baru masuk → perbarui badge unread tanpa menunggu buka layar.
+        NotificationStore.instance.refresh(force: true);
       });
 
       _initialized = true;
@@ -131,5 +152,43 @@ class FcmService {
         debugPrint('FCM: Gagal mengirim token ke backend: $e');
       }
     }
+  }
+
+  /// Resolve tujuan navigasi dari payload notifikasi (data map FCM).
+  /// Order status → `/pesanan`; payload tanpa tujuan jelas → `null`.
+  static String? routeForData(Map<String, dynamic> data) {
+    final type = data['type']?.toString();
+    final orderCode = data['order_code']?.toString();
+    if (type == 'order_status' ||
+        (orderCode != null && orderCode.isNotEmpty)) {
+      return '/pesanan';
+    }
+    return null;
+  }
+
+  /// Resolve tujuan navigasi dari payload JSON string (local notification).
+  static String? routeForPayload(String? raw) {
+    if (raw == null || raw.isEmpty) return null;
+    try {
+      final decoded = jsonDecode(raw);
+      if (decoded is! Map) return null;
+      return routeForData(decoded.cast<String, dynamic>());
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// Tangani tap notifikasi: refresh unread count lalu navigasi bila ada tujuan.
+  void _handleNotificationTap({
+    String? rawPayload,
+    Map<String, dynamic>? data,
+  }) {
+    NotificationStore.instance.refresh(force: true);
+    final route =
+        data != null ? routeForData(data) : routeForPayload(rawPayload);
+    if (route == null) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      AppRouter.router.push(route);
+    });
   }
 }

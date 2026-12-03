@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../services/api_client.dart';
 import '../services/notification_store.dart';
@@ -401,8 +402,10 @@ class _NotifikasiScreenState extends State<NotifikasiScreen> {
                             child: InkWell(
                             borderRadius: BorderRadius.circular(12),
                             onTap: () {
-                              _markAsRead(id, index);
-                              Navigator.of(context).pushNamed('/pesanan');
+                              if (id.isNotEmpty) {
+                                _markAsRead(id, index);
+                              }
+                              context.push('/pesanan');
                             },
                             child: Container(
                               padding: const EdgeInsets.all(12),
