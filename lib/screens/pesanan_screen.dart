@@ -9,6 +9,7 @@ import '../services/api_client.dart';
 import '../services/api_config.dart';
 import '../services/order_service.dart';
 import '../theme/app_theme.dart';
+import '../utils/courier_tracking.dart';
 import '../utils/responsive.dart';
 import '../widgets/batik_header_logo.dart';
 import '../widgets/bottom_nav_bar.dart';
@@ -267,7 +268,6 @@ class _PesananScreenState extends State<PesananScreen> {
       trackingNumber: tracking,
       paymentMethod: raw['payment_method']?.toString() ?? 'Pembayaran Online',
       shippingFee: shippingCost,
-      voucherDiscount: 0,
     );
   }
 
@@ -803,7 +803,6 @@ class _PesananScreenState extends State<PesananScreen> {
       'paymentMethod': order.paymentMethod,
       'isPaid': order.statusIndex > 1,
       'shippingFee': order.shippingFee,
-      'voucherDiscount': order.voucherDiscount,
     };
   }
 
@@ -984,19 +983,7 @@ class _PesananScreenState extends State<PesananScreen> {
       return;
     }
 
-    final k = order.courier.toLowerCase();
-    final url = switch (true) {
-      _ when k.contains('jne') => 'https://www.jne.co.id/tracking-package',
-      _ when k.contains('j&t') || k.contains('jnt') => 'https://www.jet.co.id/track',
-      _ when k.contains('sicepat') => 'https://www.sicepat.com/checkAwb',
-      _ when k.contains('pos') => 'https://www.posindonesia.co.id/id/tracking',
-      _ when k.contains('tiki') => 'https://www.tiki.id/id/track',
-      _ when k.contains('anteraja') => 'https://anteraja.id/tracking',
-      _ when k.contains('ninja') => 'https://www.ninjaxpress.co/id-id/tracking',
-      _ when k.contains('id express') || k.contains('idx') => 'https://idexpress.com/tracking/',
-      _ => 'https://cekresi.com/?noresi=${Uri.encodeComponent(resi)}',
-    };
-    final uri = Uri.tryParse(url);
+    final uri = buildCourierTrackingUri(order.courier, resi);
     if (uri != null &&
         await launchUrl(uri, mode: LaunchMode.externalApplication)) {
       return;
@@ -1037,7 +1024,6 @@ class _OrderData {
   final String? trackingNumber;
   final String paymentMethod;
   final int shippingFee;
-  final int voucherDiscount;
 
   const _OrderData({
     required this.id,
@@ -1068,6 +1054,5 @@ class _OrderData {
     required this.trackingNumber,
     required this.paymentMethod,
     required this.shippingFee,
-    required this.voucherDiscount,
   });
 }

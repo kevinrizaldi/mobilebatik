@@ -5,6 +5,7 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../data/profile_store.dart';
 import '../theme/app_theme.dart';
+import '../utils/courier_tracking.dart';
 import '../utils/responsive.dart';
 import '../widgets/notification_button.dart';
 
@@ -19,7 +20,6 @@ class DetailPesananScreen extends StatelessWidget {
   int get _quantity => (order['quantity'] as num?)?.toInt() ?? 1;
   int get _unitPrice => (order['price'] as num?)?.toInt() ?? 0;
   int get _shippingFee => (order['shippingFee'] as num?)?.toInt() ?? 0;
-  int get _voucherDiscount => (order['voucherDiscount'] as num?)?.toInt() ?? 0;
   String get _orderNumber => order['orderNumber'] as String? ?? '-';
   String get _orderedAt => order['orderedAt'] as String? ?? '-';
   String get _status => order['status'] as String? ?? 'Diproses';
@@ -59,7 +59,7 @@ class DetailPesananScreen extends StatelessWidget {
     }
     final tp = (order['totalPrice'] as num?)?.toInt();
     if (tp != null) {
-      return (tp - _shippingFee + _voucherDiscount).clamp(0, tp);
+      return (tp - _shippingFee).clamp(0, tp);
     }
     return _unitPrice * _quantity;
   }
@@ -67,7 +67,7 @@ class DetailPesananScreen extends StatelessWidget {
   int get _total {
     final tp = (order['totalPrice'] as num?)?.toInt();
     if (tp != null && tp > 0) return tp;
-    return _productSubtotal + _shippingFee - _voucherDiscount;
+    return _productSubtotal + _shippingFee;
   }
 
   @override
@@ -526,20 +526,7 @@ class DetailPesananScreen extends StatelessWidget {
             height: 36,
             child: OutlinedButton.icon(
               onPressed: () async {
-                final resi = _trackingNumber!.trim();
-                final k = _courier.toLowerCase();
-                final url = switch (true) {
-                  _ when k.contains('jne') => 'https://www.jne.co.id/tracking-package',
-                  _ when k.contains('j&t') || k.contains('jnt') => 'https://www.jet.co.id/track',
-                  _ when k.contains('sicepat') => 'https://www.sicepat.com/checkAwb',
-                  _ when k.contains('pos') => 'https://www.posindonesia.co.id/id/tracking',
-                  _ when k.contains('tiki') => 'https://www.tiki.id/id/track',
-                  _ when k.contains('anteraja') => 'https://anteraja.id/tracking',
-                  _ when k.contains('ninja') => 'https://www.ninjaxpress.co/id-id/tracking',
-                  _ when k.contains('id express') || k.contains('idx') => 'https://idexpress.com/tracking/',
-                  _ => 'https://cekresi.com/?noresi=${Uri.encodeComponent(resi)}',
-                };
-                final uri = Uri.tryParse(url);
+                final uri = buildCourierTrackingUri(_courier, _trackingNumber!);
                 if (uri != null &&
                     await launchUrl(uri, mode: LaunchMode.externalApplication)) {
                   return;

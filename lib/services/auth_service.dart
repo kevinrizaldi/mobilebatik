@@ -168,10 +168,12 @@ class AuthService {
         scopeHint: ['email', 'profile'],
       );
     } on GoogleSignInException catch (e) {
-      debugPrint(
-        'GoogleSignInException: code=${e.code.name} '
-        'description=${e.description ?? '-'}',
-      );
+      if (kDebugMode) {
+        debugPrint(
+          'GoogleSignInException: code=${e.code.name} '
+          'description=${e.description ?? '-'}',
+        );
+      }
       throw ApiException(
         e.code == GoogleSignInExceptionCode.canceled
             ? 'Login dengan Google dibatalkan.'
@@ -179,7 +181,9 @@ class AuthService {
                   .trim(),
       );
     } catch (e) {
-      debugPrint('GoogleSignIn unexpected: ${e.runtimeType}: $e');
+      if (kDebugMode) {
+        debugPrint('GoogleSignIn unexpected: ${e.runtimeType}: $e');
+      }
       throw ApiException(
         'Gagal memulai login dengan Google. Silakan coba lagi.',
       );

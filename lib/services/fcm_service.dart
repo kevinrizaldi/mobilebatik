@@ -9,7 +9,6 @@ import 'api_client.dart';
 @pragma('vm:entry-point')
 Future<void> firebaseMessagingBackgroundHandler(RemoteMessage message) async {
   await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
-  debugPrint('FCM Background Message received: ${message.messageId}');
 }
 
 class FcmService {
@@ -36,7 +35,7 @@ class FcmService {
       FirebaseMessaging.onBackgroundMessage(firebaseMessagingBackgroundHandler);
 
       // Request notification permission (wajib untuk Android 13+)
-      final settings = await _fcm.requestPermission(
+      await _fcm.requestPermission(
         alert: true,
         announcement: false,
         badge: true,
@@ -46,17 +45,13 @@ class FcmService {
         sound: true,
       );
 
-      debugPrint('FCM Permission status: ${settings.authorizationStatus}');
-
       // Inisialisasi local notifications untuk notifikasi saat foreground
       const androidInit = AndroidInitializationSettings('@mipmap/ic_launcher');
       const initSettings = InitializationSettings(android: androidInit);
 
       await _localNotifications.initialize(
         settings: initSettings,
-        onDidReceiveNotificationResponse: (NotificationResponse response) {
-          debugPrint('Local notification clicked: ${response.payload}');
-        },
+        onDidReceiveNotificationResponse: (NotificationResponse response) {},
       );
 
       // Buat notification channel di Android
@@ -73,7 +68,6 @@ class FcmService {
 
       // Ambil token perangkat
       _currentToken = await _fcm.getToken();
-      debugPrint('FCM Device Token: $_currentToken');
 
       // Daftarkan token ke backend jika user sedang login
       await syncTokenWithBackend();
@@ -81,13 +75,11 @@ class FcmService {
       // Listener saat token berubah
       _fcm.onTokenRefresh.listen((newToken) {
         _currentToken = newToken;
-        debugPrint('FCM Token refreshed: $newToken');
         syncTokenWithBackend(newToken);
       });
 
       // Listener saat aplikasi sedang dibuka di foreground
       FirebaseMessaging.onMessage.listen((RemoteMessage message) {
-        debugPrint('FCM Foreground Message received: ${message.notification?.title}');
         final notification = message.notification;
         final android = message.notification?.android;
 
@@ -113,7 +105,9 @@ class FcmService {
 
       _initialized = true;
     } catch (e) {
-      debugPrint('Gagal menginisialisasi FCM Service: $e');
+      if (kDebugMode) {
+        debugPrint('Gagal menginisialisasi FCM Service: $e');
+      }
     }
   }
 
@@ -125,7 +119,6 @@ class FcmService {
     try {
       final authToken = await ApiClient.instance.getToken();
       if (authToken == null || authToken.isEmpty) {
-        debugPrint('FCM: Pengguna belum login, token disimpan lokal.');
         return;
       }
 
@@ -133,9 +126,10 @@ class FcmService {
         '/device-token',
         body: {'fcm_token': deviceToken},
       );
-      debugPrint('FCM: Token perangkat berhasil disinkronkan ke backend Laravel.');
     } catch (e) {
-      debugPrint('FCM: Gagal mengirim token ke backend: $e');
+      if (kDebugMode) {
+        debugPrint('FCM: Gagal mengirim token ke backend: $e');
+      }
     }
   }
 }
