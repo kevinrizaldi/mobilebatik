@@ -234,6 +234,9 @@ class ProfileStore extends ChangeNotifier {
   }
 
   Future<void> saveAddress(ProfileAddress address) async {
+    final snapshot = addresses
+        .map((e) => (address: e, isPrimary: e.isPrimary))
+        .toList();
     final index = addresses.indexWhere((item) => item.id == address.id);
     if (index < 0) {
       addresses.add(address);
@@ -290,11 +293,23 @@ class ProfileStore extends ChangeNotifier {
           );
         }
         await syncAddressesFromServer();
-      } catch (_) {}
+      } catch (e) {
+        addresses
+          ..clear()
+          ..addAll(snapshot.map((s) {
+            s.address.isPrimary = s.isPrimary;
+            return s.address;
+          }));
+        notifyListeners();
+        rethrow;
+      }
     }
   }
 
-  Future<void> setPrimaryAddress(String id) async {
+  Future<bool> setPrimaryAddress(String id) async {
+    final snapshot = addresses
+        .map((e) => (address: e, isPrimary: e.isPrimary))
+        .toList();
     for (final item in addresses) {
       item.isPrimary = (item.id == id);
     }
@@ -305,11 +320,22 @@ class ProfileStore extends ChangeNotifier {
     if (token != null && token.isNotEmpty && numericId != null) {
       try {
         await ProfileService.instance.updateAddress(numericId, isPrimary: true);
-      } catch (_) {}
+        return true;
+      } catch (_) {
+        for (final s in snapshot) {
+          s.address.isPrimary = s.isPrimary;
+        }
+        notifyListeners();
+        return false;
+      }
     }
+    return true;
   }
 
-  Future<void> removeAddress(String id) async {
+  Future<bool> removeAddress(String id) async {
+    final snapshot = addresses
+        .map((e) => (address: e, isPrimary: e.isPrimary))
+        .toList();
     addresses.removeWhere((address) => address.id == id);
     if (addresses.isNotEmpty &&
         !addresses.any((address) => address.isPrimary)) {
@@ -323,8 +349,19 @@ class ProfileStore extends ChangeNotifier {
       try {
         await ProfileService.instance.deleteAddress(numericId);
         await syncAddressesFromServer();
-      } catch (_) {}
+        return true;
+      } catch (_) {
+        addresses
+          ..clear()
+          ..addAll(snapshot.map((s) {
+            s.address.isPrimary = s.isPrimary;
+            return s.address;
+          }));
+        notifyListeners();
+        return false;
+      }
     }
+    return true;
   }
 
   void addReview(ProfileReview review) {
