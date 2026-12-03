@@ -25,30 +25,35 @@ class AppSnackBar {
       AppSnackType.info => (AppTheme.primaryDark, Icons.info_outline_rounded),
     };
 
-    messenger
-      ..clearSnackBars()
-      ..showSnackBar(
-        SnackBar(
-          behavior: SnackBarBehavior.floating,
-          backgroundColor: bgColor,
-          duration: duration,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(10),
-          ),
-          action: action,
-          content: Row(
-            children: [
-              Icon(iconData, color: Colors.white, size: 20),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Text(
-                  message,
-                  style: GoogleFonts.plusJakartaSans(color: Colors.white),
-                ),
-              ),
-            ],
-          ),
+    messenger.clearSnackBars();
+    final controller = messenger.showSnackBar(
+      SnackBar(
+        behavior: SnackBarBehavior.floating,
+        backgroundColor: bgColor,
+        duration: duration,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(10),
         ),
-      );
+        action: action,
+        content: Row(
+          children: [
+            Icon(iconData, color: Colors.white, size: 20),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Text(
+                message,
+                style: GoogleFonts.plusJakartaSans(color: Colors.white),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+
+    // Di Flutter (terutama Web / Material 3), SnackBar dengan action tidak
+    // otomatis tertutup setelah duration; tutup paksa agar tidak menempel terus.
+    if (action != null) {
+      Future<void>.delayed(duration, controller.close);
+    }
   }
 }
