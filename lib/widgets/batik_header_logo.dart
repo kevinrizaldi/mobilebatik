@@ -41,33 +41,34 @@ class BatikHeaderLogo extends StatelessWidget {
             color: AppTheme.primaryBlack,
           ),
         ),
-        Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Container(
-              width: isCompact ? 12 : 16,
-              height: 1,
-              color: AppTheme.terracotta.withValues(alpha: 0.5),
-            ),
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 8.0),
-              child: Text(
-                tag,
-                style: GoogleFonts.plusJakartaSans(
-                  fontSize: isCompact ? 9 : 10,
-                  fontWeight: FontWeight.w700,
-                  letterSpacing: 2.0,
-                  color: AppTheme.terracotta,
+        if (tag.isNotEmpty)
+          Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Container(
+                width: isCompact ? 12 : 16,
+                height: 1,
+                color: AppTheme.terracotta.withValues(alpha: 0.5),
+              ),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 8.0),
+                child: Text(
+                  tag,
+                  style: GoogleFonts.plusJakartaSans(
+                    fontSize: isCompact ? 9 : 10,
+                    fontWeight: FontWeight.w700,
+                    letterSpacing: 2.0,
+                    color: AppTheme.terracotta,
+                  ),
                 ),
               ),
-            ),
-            Container(
-              width: isCompact ? 12 : 16,
-              height: 1,
-              color: AppTheme.terracotta.withValues(alpha: 0.5),
-            ),
-          ],
-        ),
+              Container(
+                width: isCompact ? 12 : 16,
+                height: 1,
+                color: AppTheme.terracotta.withValues(alpha: 0.5),
+              ),
+            ],
+          ),
       ],
     );
   }

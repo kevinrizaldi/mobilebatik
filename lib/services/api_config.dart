@@ -43,7 +43,7 @@ class ApiConfig {
     // - HP fisik via USB (adb reverse tcp:8000 tcp:8000)
     // - Web / Desktop / iOS Simulator
     // Untuk Android Emulator, gunakan --dart-define=API_BASE_URL=http://10.0.2.2:8000/api
-    return 'http://localhost:8000/api';
+    return 'https://hamzahstore.wstif-polije.com/api';
   }
 
   /// Format angka menjadi string Rupiah, misal `285000` -> `Rp 285.000`.

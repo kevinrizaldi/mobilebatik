@@ -164,7 +164,7 @@ class _LoginScreenState extends State<LoginScreen> {
                     ],
                   ),
                   SizedBox(height: topSpacing),
-                  BatikHeaderLogo(compact: isLandscape),
+                  BatikHeaderLogo(tag: '', compact: isLandscape),
                   SizedBox(height: headerSpacing),
 
                   // Form Container Card
